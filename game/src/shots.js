@@ -1,0 +1,21 @@
+// SECOND LOOK — screenshot poses (?shot=...&seed=1). Every pose is a real
+// game state reached through the engine: two near-identical pictures side
+// by side, gold markers on the differences found, several still unfound,
+// and the counter of how many remain — exactly what the competition asks
+// the screenshots to show.
+export const SHOTS = {
+  // Title over Lantern Harbor; the attract demo has found two, three remain.
+  start: { level: 0, mode: 'title', found: 2, score: 300, combo: 0, time: 90, hints: 3 },
+  // Mid-level Kyoto: three rings stamped, magnifier lens open, combo x4.
+  play: { level: 3, mode: 'play', found: 3, score: 2450, combo: 4, time: 96, hints: 2, lens: true },
+  // Alpine: the hint firefly is circling an unfound difference.
+  hint: { level: 1, mode: 'play', found: 2, score: 1150, combo: 0, time: 78, hints: 2, hint: true },
+  // Sunken Temple endgame: eight found, three hiding, 18 seconds, x5 combo,
+  // the last find still bursting with its story word.
+  hard: { level: 4, mode: 'play', found: 8, score: 6850, combo: 5, time: 18, hints: 1, freshLabel: true },
+};
+export function shotFromQuery(search) {
+  const q = new URLSearchParams(search);
+  const name = q.get('shot');
+  return name && SHOTS[name] ? { name, ...SHOTS[name] } : null;
+}
