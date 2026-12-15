@@ -1,0 +1,171 @@
+// SECOND LOOK — spot the difference, rewrite the story (Node 22, standard library only).
+// The game is this directory's game/ folder: plain static files a desktop
+// browser loads offline (game/index.html and its ES modules, no library and
+// no network request). This program hands it in: it copies game/ and
+// screenshots/ from beside this file to /output and writes
+// /output/dossier.json, the summary the judge reads, with the vendored
+// make.fun library.
+//
+// Two near-identical procedural dioramas side by side — a lantern harbor,
+// an alpine observatory, a desert caravan, a Kyoto alley, a sunken temple.
+// Click each difference in either picture: a gold ring stamps both, and a
+// word of the story sentence below is revealed, because every difference
+// is a clue reality rewrote. A magnifier lens shows the same spot in both
+// pictures zoomed side by side; a hint firefly circles what still hides.
+//
+// Serve it locally with `node serve.ts`, then open http://localhost:8080.
+// Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
+//   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
+
+import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { buildDossier, DossierError, type DossierCaps } from './vendor/makefun-game.ts';
+
+const here = fileURLToPath(new URL('.', import.meta.url));
+const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+const problems: string[] = [];
+const index = join(here, 'game', 'index.html');
+if (!existsSync(index)) problems.push('game/index.html is missing');
+else if (statSync(index).size > 1024 * 1024) problems.push('game/index.html is over 1 MiB');
+
+const shotsDir = join(here, 'screenshots');
+const shots = existsSync(shotsDir)
+  ? readdirSync(shotsDir).filter((name) => /\.(png|jpe?g)$/i.test(name))
+  : [];
+if (shots.length < 3 || shots.length > 4) {
+  problems.push(`screenshots/ holds ${shots.length} images, needs 3 or 4`);
+}
+for (const name of shots) {
+  const bytes = statSync(join(shotsDir, name)).size;
+  if (bytes > 262144) problems.push(`screenshots/${name} is ${bytes} bytes, over the 256 KiB cap`);
+}
+
+// Deeper preflight, so a broken hand-in fails here with a readable list
+// instead of at the grader: no game file references anything over the
+// network, shots.json names exactly the screenshots on disk with poses the
+// game understands, every imported module exists, and game/ fits the caps.
+const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true })
+  .flatMap((entry) => entry.isDirectory()
+    ? walk(join(dir, entry.name))
+    : [join(dir, entry.name)]);
+const gameDir = join(here, 'game');
+for (const file of walk(gameDir)) {
+  if (!/\.(html|js|mjs|css)$/.test(file)) continue;
+  const text = readFileSync(file, 'utf8');
+  if (/(?:src|href)\s*=\s*["']https?:\/\//i.test(text) ||
+      /from\s+["']https?:\/\//.test(text) ||
+      /import\s*\(\s*["']https?:\/\//.test(text)) {
+    problems.push(`${file.slice(here.length)} references a network URL`);
+  }
+}
+const shotsJson = join(here, 'shots.json');
+if (!existsSync(shotsJson)) problems.push('shots.json is missing');
+else {
+  try {
+    const entries = JSON.parse(readFileSync(shotsJson, 'utf8'));
+    if (!Array.isArray(entries) || entries.length !== shots.length) {
+      problems.push(`shots.json lists ${entries?.length} poses for ${shots.length} screenshots`);
+    } else {
+      for (const entry of entries) {
+        if (!shots.includes(entry.name)) problems.push(`shots.json names missing file ${entry.name}`);
+        if (!/^\?shot=(start|play|hint|hard)&seed=\d+$/.test(entry.query ?? '')) {
+          problems.push(`shots.json pose for ${entry.name} is not a known ?shot= query`);
+        }
+      }
+    }
+  } catch {
+    problems.push('shots.json is not valid JSON');
+  }
+}
+const seen = new Set<string>();
+const queue = [join(gameDir, 'src', 'main.js')];
+while (queue.length) {
+  const file = queue.pop()!;
+  if (seen.has(file)) continue;
+  seen.add(file);
+  if (!existsSync(file)) { problems.push(`missing module ${file.slice(here.length)}`); continue; }
+  const text = readFileSync(file, 'utf8');
+  for (const match of text.matchAll(/from\s+['"](\.[^'"]+)['"]/g)) {
+    queue.push(join(file, '..', match[1]));
+  }
+}
+// Output validation, second pass: every screenshot must be a real
+// 1280-wide JPEG (the width the judges compare at), shots.json poses must
+// be unique, and the owner wallet file must be present and parse — a
+// hand-in that fails any of these would score zero for a silly reason.
+function jpegSize(file: string): { width: number; height: number } | null {
+  const buf = readFileSync(file);
+  if (buf.length < 4 || buf[0] !== 0xff || buf[1] !== 0xd8) return null;
+  let i = 2;
+  while (i + 9 < buf.length) {
+    if (buf[i] !== 0xff) return null;
+    const marker = buf[i + 1];
+    const len = buf.readUInt16BE(i + 2);
+    if (marker >= 0xc0 && marker <= 0xcf && marker !== 0xc4 && marker !== 0xc8 && marker !== 0xcc) {
+      return { height: buf.readUInt16BE(i + 5), width: buf.readUInt16BE(i + 7) };
+    }
+    i += 2 + len;
+  }
+  return null;
+}
+for (const name of shots) {
+  const size = jpegSize(join(shotsDir, name));
+  if (!size) problems.push(`screenshots/${name} is not a readable JPEG`);
+  else if (size.width !== 1280) problems.push(`screenshots/${name} is ${size.width}px wide, needs 1280`);
+}
+try {
+  const entries = JSON.parse(readFileSync(shotsJson, 'utf8'));
+  const queries = entries.map((e: { query: string }) => e.query);
+  if (new Set(queries).size !== queries.length) problems.push('shots.json poses are not unique');
+} catch { /* already reported above */ }
+const ownerFile = join(here, '.makefun', 'owner.json');
+if (!existsSync(ownerFile)) problems.push('.makefun/owner.json is missing');
+else {
+  try {
+    const owner = JSON.parse(readFileSync(ownerFile, 'utf8'));
+    if (typeof owner.wallet !== 'string' || owner.wallet.length < 32) {
+      problems.push('.makefun/owner.json wallet looks wrong');
+    }
+  } catch { problems.push('.makefun/owner.json is not valid JSON'); }
+}
+
+let gameBytes = 0;
+const gameFiles = walk(gameDir);
+for (const file of gameFiles) gameBytes += statSync(file).size;
+if (gameFiles.length > 993) problems.push(`game/ holds ${gameFiles.length} files, over the 993 cap`);
+if (gameBytes > 50331648) problems.push(`game/ is ${gameBytes} bytes, over the 48 MiB cap`);
+
+if (problems.length) {
+  console.error(`main.ts: preflight failed:\n  - ${problems.join('\n  - ')}`);
+  process.exit(1);
+}
+
+mkdirSync(out, { recursive: true });
+cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
+mkdirSync(join(out, 'screenshots'), { recursive: true });
+if (existsSync(shotsDir)) {
+  cpSync(shotsDir, join(out, 'screenshots'), { recursive: true });
+}
+
+const caps: DossierCaps = {
+  text_max_bytes: 163840,
+  screenshots: { max: 4, max_bytes: 262144 },
+  game_max_files: 993,
+  game_max_bytes: 50331648,
+  game_path_max_bytes: 1000,
+};
+
+try {
+  const dossier = buildDossier(out, caps);
+  writeFileSync(join(out, 'dossier.json'), dossier);
+  console.log(`main.ts: SECOND LOOK dossier written (${dossier.length} bytes)`);
+} catch (err) {
+  if (err instanceof DossierError) {
+    console.error(`main.ts: no dossier.json written: ${err.message}`);
+    process.exitCode = 1;
+  } else {
+    throw err;
+  }
+}
