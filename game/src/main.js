@@ -1,0 +1,704 @@
+// SECOND LOOK — a spot-the-difference game where every difference is a
+// word reality rewrote. Two procedural dioramas side by side; click what
+// changed in either picture, stamp gold rings on both, and watch the story
+// sentence at the bottom fill itself in. Five scenes, a magnifier lens
+// that shows both pictures' same spot at once, a hint firefly, combos,
+// timers, stars — and an attract mode that plays itself until you click.
+import { LEVELS, PANEL_W, PANEL_H } from './levels.js';
+import {
+  newGame, startLevel, beginPlay, clickAt, useHint, tick,
+  levelOf, remaining, storyParts, storyComplete, accuracy, nextLevel,
+} from './engine.js';
+import { drawScene } from './scenes.js';
+import { shotFromQuery } from './shots.js';
+import * as audio from './audio.js';
+
+const W = 1280, H = 800;
+const PANEL_Y = 78;
+const PANEL_X = [24, 652];
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const statusEl = document.getElementById('status');
+canvas.width = W; canvas.height = H;
+
+const reducedMotion = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+const shot = shotFromQuery(location.search);
+const g = newGame();
+let buttons = [];
+let effects = [];        // {kind:'ring'|'x'|'sparks', x,y,panel,at,diff}
+let mouse = { x: 640, y: 400, down: false, right: false };
+let lensHeld = false, lensToggle = false;
+let lensGeom = null;  // last drawn lens, for clicking inside it
+let reticle = null;      // {panel,x,y} keyboard cursor
+let introAt = -99, attractAt = 0, demoOrder = [], demoIdx = 0;
+let showHelp = false;
+let bestScore = 0;
+try { bestScore = Number(localStorage.getItem('second-look-best')) || 0; } catch { /* private mode */ }
+function saveBest() {
+  if (g.score > bestScore) {
+    bestScore = g.score;
+    try { localStorage.setItem('second-look-best', String(bestScore)); } catch { /* ignore */ }
+  }
+}
+let shake = 0;
+const startedAt = performance.now();
+
+// Paper-grain noise tile: kills the flat-vector plastic feel.
+const noiseCanvas = document.createElement('canvas');
+noiseCanvas.width = noiseCanvas.height = 256;
+{
+  const nc = noiseCanvas.getContext('2d');
+  const img = nc.createImageData(256, 256);
+  let seed = 1234567;
+  for (let i = 0; i < img.data.length; i += 4) {
+    seed = (seed * 1103515245 + 12345) & 0x7fffffff;
+    const v = 118 + (seed % 120);
+    img.data[i] = img.data[i + 1] = img.data[i + 2] = v;
+    img.data[i + 3] = 255;
+  }
+  nc.putImageData(img, 0, 0);
+}
+let noisePattern = null;
+const panelCanvas = [document.createElement('canvas'), document.createElement('canvas')];
+for (const pc of panelCanvas) { pc.width = PANEL_W; pc.height = PANEL_H; }
+
+function now() { return shot ? 2.35 : (performance.now() - startedAt) / 1000; }
+
+function announce(msg) { if (statusEl) statusEl.textContent = msg; }
+
+function resetAttract() {
+  startLevel(g, 0);
+  g.mode = 'title';
+  g.score = 0; g.hints = 3; g.totalFound = 0;
+  demoOrder = [...levelOf(g).diffs];
+  demoIdx = 0;
+  attractAt = now();
+}
+function startRun(level = 0) {
+  audio.ensureAudio();
+  g.score = 0; g.hints = 3; g.totalFound = 0;
+  startLevel(g, level);
+  beginPlay(g);
+  introAt = now();
+  effects = [];
+  audio.sfxWhoosh();
+  audio.startPad(levelOf(g).id);
+  announce(`${levelOf(g).name}. Find ${levelOf(g).diffs.length} differences.`);
+}
+function applyShot(s) {
+  startLevel(g, s.level);
+  g.mode = s.mode;
+  g.score = s.score; g.combo = s.combo; g.comboTimer = s.combo ? 4 : 0;
+  g.timeLeft = s.time; g.hints = s.hints;
+  const picks = s.name === 'start'
+    ? ['boat-sail', 'pier-lantern']
+    : levelOf(g).diffs.slice(0, s.found).map((diff) => diff.id);
+  for (const id of picks) g.found.add(id);
+  g.totalFound = g.found.size;
+  if (s.hint) { const d = useHint(g); g.hints = s.hints; g.hintTimer = 2; if (d) g.hintTarget = d.id; }
+  if (s.lens) { lensToggle = true; mouse = { x: 1142, y: 498, down: false, right: false }; }
+  if (s.freshLabel) {
+    const last = levelOf(g).diffs[s.found - 1];
+    effects.push(
+      { kind: 'ring', diff: last, at: 2.1 },
+      { kind: 'sparks', diff: last, at: 2.1 },
+      { kind: 'label', diff: last, gained: 500, panel: 1, at: 2.1 },
+    );
+  }
+}
+if (shot) applyShot(shot);
+else {
+  const lvParam = Number(new URLSearchParams(location.search).get('level'));
+  if (lvParam >= 1 && lvParam <= LEVELS.length) { startLevel(g, lvParam - 1); beginPlay(g); }
+  else resetAttract();
+}
+
+/* ---------------- drawing helpers ---------------- */
+function rr(x, y, w, h, r) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+function text(str, x, y, size, color, align = 'left', weight = 700, font = 'system-ui, sans-serif') {
+  ctx.font = `${weight} ${size}px ${font}`;
+  ctx.textAlign = align; ctx.textBaseline = 'middle';
+  ctx.fillStyle = color; ctx.fillText(str, x, y);
+}
+function pill(x, y, w, h, fill, stroke) {
+  rr(x, y, w, h, h / 2); ctx.fillStyle = fill; ctx.fill();
+  if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = 1.6; ctx.stroke(); }
+}
+function button(id, x, y, w, h, label, opts = {}) {
+  const hover = mouse.x >= x && mouse.x <= x + w && mouse.y >= y && mouse.y <= y + h;
+  rr(x, y, w, h, 12);
+  ctx.fillStyle = opts.primary ? (hover ? '#ffc94d' : '#f5b93f') : (hover ? 'rgba(70,62,110,0.95)' : 'rgba(42,38,72,0.92)');
+  ctx.fill();
+  ctx.strokeStyle = opts.primary ? '#ffe1a0' : 'rgba(180,170,230,0.55)';
+  ctx.lineWidth = 1.6; ctx.stroke();
+  text(label, x + w / 2, y + h / 2 + 1, opts.size || 17, opts.primary ? '#3a2a08' : '#efeaff', 'center', 800);
+  buttons.push({ id, x, y, w, h });
+}
+function fmtTime(s) {
+  s = Math.max(0, Math.ceil(s));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+
+/* ---------------- frame ---------------- */
+function frame() {
+  const t = now();
+  const dt = shot ? 0 : Math.min(0.05, frame.last ? t - frame.last : 0.016);
+  frame.last = t;
+  buttons = [];
+
+  if (!shot) {
+    if (g.mode === 'title' && t - attractAt > 2.3) {
+      attractAt = t;
+      if (demoIdx < demoOrder.length) {
+        const diff = demoOrder[demoIdx++];
+        g.found.add(diff.id);
+        effects.push({ kind: 'ring', diff, at: t });
+      } else { g.found.clear(); demoIdx = 0; effects = []; }
+    }
+    
+    const before = g.mode;
+    tick(g, dt);
+    if (before === 'play' && g.mode === 'timeup') { audio.sfxWrong(); saveBest(); announce('Time up.'); }
+  }
+  shake = Math.max(0, shake - dt * 3);
+
+  // backdrop
+  const bg = ctx.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, '#171331'); bg.addColorStop(0.55, '#211a47'); bg.addColorStop(1, '#120e2a');
+  ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  ctx.save();
+  if (shake > 0 && !reducedMotion) ctx.translate((Math.random() - 0.5) * shake * 7, (Math.random() - 0.5) * shake * 5);
+
+  drawHud(t);
+  drawPanels(t);
+  drawStory(t);
+  drawFooter(t);
+  if (g.mode === 'title') drawTitle(t);
+  if (g.mode === 'play' && t - introAt < 1.9) drawIntro(t);
+  if (g.mode === 'clear' || g.mode === 'timeup' || g.mode === 'complete') drawEndCard(t);
+  if (showHelp) drawHelp();
+  ctx.restore();
+
+  requestAnimationFrame(frame);
+}
+
+function drawHud(t) {
+  const lv = levelOf(g);
+  text('SECOND LOOK', 26, 30, 27, '#ffe9a8', 'left', 900, 'Georgia, serif');
+  text(`${lv.name} ${lv.sub}  ·  Level ${g.level + 1} of ${LEVELS.length}`, 27, 56, 14.5, '#b8aee0', 'left', 600);
+  // the counter the competition asks for, big and centre-frame
+  const total = lv.diffs.length, left = remaining(g);
+  pill(452, 10, 376, 54, 'rgba(20,16,48,0.92)', 'rgba(255,209,102,0.75)');
+  for (let i = 0; i < total; i++) {
+    const cx = 640 + (i - (total - 1) / 2) * 27;
+    ctx.beginPath(); ctx.arc(cx, 27, 9, 0, Math.PI * 2);
+    if (i < g.found.size) { ctx.fillStyle = '#ffd166'; ctx.fill(); }
+    else { ctx.strokeStyle = 'rgba(220,210,255,0.8)'; ctx.lineWidth = 2.2; ctx.stroke(); }
+  }
+  text(left === 0 ? 'ALL FOUND!' : `${left} LEFT TO FIND`, 640, 52, 16.5, '#ffd166', 'center', 900);
+  // score / combo / timer
+  text(`SCORE ${g.score.toLocaleString()}`, 1254, 26, 21, '#ffffff', 'right', 900);
+  if (g.combo > 1) {
+    const pulse = 1 + Math.sin(t * 7) * 0.06;
+    ctx.save(); ctx.translate(1254, 52); ctx.scale(pulse, pulse);
+    text(`COMBO x${g.combo}`, 0, 0, 17, '#ff9d5c', 'right', 900);
+    ctx.restore();
+    const cf = Math.max(0, Math.min(1, g.comboTimer / 6));
+    rr(1254 - 110, 62, 110, 4, 2); ctx.fillStyle = 'rgba(255,255,255,0.16)'; ctx.fill();
+    rr(1254 - 110, 62, 110 * cf, 4, 2); ctx.fillStyle = '#ff9d5c'; ctx.fill();
+  } else {
+    text(`found ${g.found.size} of ${total}`, 1254, 52, 14.5, '#b8aee0', 'right', 600);
+  }
+  // timer bar under the HUD
+  const frac = Math.max(0, Math.min(1, g.timeLeft / lv.time));
+  rr(24, 68, W - 48, 6, 3); ctx.fillStyle = 'rgba(255,255,255,0.14)'; ctx.fill();
+  if (frac > 0) {
+    rr(24, 68, (W - 48) * frac, 6, 3);
+    ctx.fillStyle = g.timeLeft < 15 && g.mode === 'play' ? '#ff6b6b' : '#3ad6b0'; ctx.fill();
+  }
+  text(fmtTime(g.timeLeft), 852, 37, 20, g.timeLeft < 15 && g.mode === 'play' ? '#ff8a8a' : '#cfe8ff', 'left', 900);
+  text('time', 852, 56, 12, '#8f86c0', 'left', 600);
+}
+
+function drawPanels(t) {
+  const lv = levelOf(g);
+  for (let p = 0; p < 2; p++) {
+    const pc = panelCanvas[p].getContext('2d');
+    drawScene(pc, lv, p === 1, reducedMotion ? 2.35 : t);
+    const x = PANEL_X[p];
+    ctx.save();
+    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 22; ctx.shadowOffsetY = 8;
+    rr(x - 3, PANEL_Y - 3, PANEL_W + 6, PANEL_H + 6, 16);
+    ctx.fillStyle = '#0d0a24'; ctx.fill();
+    ctx.restore();
+    ctx.save();
+    rr(x, PANEL_Y, PANEL_W, PANEL_H, 13); ctx.clip();
+    ctx.drawImage(panelCanvas[p], x, PANEL_Y);
+    if (!noisePattern) noisePattern = ctx.createPattern(noiseCanvas, 'repeat');
+    ctx.save();
+    ctx.globalAlpha = 0.055;
+    ctx.globalCompositeOperation = 'overlay';
+    ctx.fillStyle = noisePattern;
+    ctx.fillRect(x, PANEL_Y, PANEL_W, PANEL_H);
+    ctx.restore();
+    // panel label
+    pill(x + 12, PANEL_Y + 12, 92, 28, 'rgba(13,10,36,0.72)');
+    text(p === 0 ? 'ORIGINAL' : 'CHANGED', x + 58, PANEL_Y + 27, 13, p === 0 ? '#cfe8ff' : '#ffd166', 'center', 900);
+    // found markers: gold ring + check badge on BOTH panels
+    for (const diff of lv.diffs) {
+      if (!g.found.has(diff.id)) continue;
+      const cx = x + diff.x, cy = PANEL_Y + diff.y;
+      const pop = effects.find((e) => e.kind === 'ring' && e.diff.id === diff.id);
+      const age = pop ? Math.min(1, (t - pop.at) / 0.45) : 1;
+      const rad = diff.r * (0.55 + 0.45 * (1 - Math.pow(1 - age, 3)));
+      const fresh = pop && (t - pop.at) < 2.6;
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = fresh ? 'rgba(255,209,102,0.3)' : 'rgba(255,209,102,0.13)';
+      ctx.lineWidth = fresh ? 11 : 6; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = fresh ? '#ffd166' : 'rgba(255,209,102,0.88)';
+      ctx.lineWidth = fresh ? 4.6 : 3; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+      ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 1.6; ctx.stroke();
+      const bx = cx + rad * 0.72, by = cy - rad * 0.72;
+      ctx.beginPath(); ctx.arc(bx, by, fresh ? 13 : 11, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd166'; ctx.fill();
+      ctx.strokeStyle = '#8a5f10'; ctx.lineWidth = 2; ctx.stroke();
+      ctx.strokeStyle = '#3a2a08'; ctx.lineWidth = 3.4; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      ctx.beginPath(); ctx.moveTo(bx - 6, by); ctx.lineTo(bx - 1.5, by + 5); ctx.lineTo(bx + 7, by - 5.5); ctx.stroke();
+    }
+    // hint firefly circling its target
+    if (g.hintTarget && (g.mode === 'play' || shot)) {
+      const diff = lv.diffs.find((d2) => d2.id === g.hintTarget);
+      if (diff) {
+        const cx = x + diff.x, cy = PANEL_Y + diff.y;
+        ctx.save();
+        ctx.setLineDash([7, 7]); ctx.lineDashOffset = -t * 26;
+        ctx.beginPath(); ctx.arc(cx, cy, diff.r + 8, 0, Math.PI * 2);
+        ctx.strokeStyle = 'rgba(140,255,190,0.95)'; ctx.lineWidth = 3.4; ctx.stroke();
+        ctx.restore();
+        const a = t * 3.4 + p * 1.7;
+        const fx = cx + Math.cos(a) * (diff.r + 8), fy = cy + Math.sin(a) * (diff.r + 8);
+        const glowG = ctx.createRadialGradient(fx, fy, 0, fx, fy, 26);
+        glowG.addColorStop(0, 'rgba(170,255,205,0.95)'); glowG.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.fillStyle = glowG; ctx.beginPath(); ctx.arc(fx, fy, 26, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(fx, fy, 5.5, 0, Math.PI * 2); ctx.fillStyle = '#eafff2'; ctx.fill();
+      }
+    }
+    // wrong-click X ripples + found sparks
+    for (const e of effects) {
+      const age = t - e.at;
+      if (e.kind === 'x' && e.panel === p && age < 0.7) {
+        const cx = x + e.x, cy = PANEL_Y + e.y, s = 13 + age * 10;
+        ctx.globalAlpha = 1 - age / 0.7;
+        ctx.strokeStyle = '#ff5c5c'; ctx.lineWidth = 5; ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx - s, cy - s); ctx.lineTo(cx + s, cy + s);
+        ctx.moveTo(cx + s, cy - s); ctx.lineTo(cx - s, cy + s);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+      }
+      if (e.kind === 'sparks' && age < 0.8) {
+        const cx = x + e.diff.x, cy = PANEL_Y + e.diff.y;
+        for (let i = 0; i < 14; i++) {
+          const a = (i / 14) * Math.PI * 2 + e.diff.x;
+          const dist = 14 + age * 74;
+          ctx.globalAlpha = 1 - age / 0.8;
+          ctx.beginPath();
+          ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist - age * 26, 3.2, 0, Math.PI * 2);
+          ctx.fillStyle = i % 2 ? '#ffd166' : '#fff3d9'; ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    }
+    for (const e of effects) {
+      if (e.kind !== 'near' || e.panel !== p) continue;
+      const age = t - e.at;
+      if (age > 0.9) continue;
+      ctx.globalAlpha = 1 - age / 0.9;
+      ctx.beginPath(); ctx.arc(x + e.x, PANEL_Y + e.y, 12 + age * 30, 0, Math.PI * 2);
+      ctx.strokeStyle = '#8be0d4'; ctx.lineWidth = 3; ctx.stroke();
+      text('ALMOST!', x + e.x, PANEL_Y + e.y - 30 - age * 14, 15, '#8be0d4', 'center', 900);
+      ctx.globalAlpha = 1;
+    }
+    for (const e of effects) {
+      if (e.kind !== 'label' || e.panel !== p) continue;
+      const age = t - e.at;
+      if (age > 1.7) continue;
+      const msg = `${e.diff.label}  +${e.gained}`;
+      ctx.font = '800 16px system-ui, sans-serif';
+      const wdt = ctx.measureText(msg).width + 30;
+      const cx = Math.max(x + wdt / 2 + 6, Math.min(x + PANEL_W - wdt / 2 - 6, x + e.diff.x));
+      const cy = Math.max(PANEL_Y + 52, PANEL_Y + e.diff.y - e.diff.r - 30 - age * 22);
+      ctx.globalAlpha = age < 0.15 ? age / 0.15 : Math.max(0, 1 - (age - 1.15) / 0.55);
+      pill(cx - wdt / 2, cy - 17, wdt, 34, 'rgba(16,12,42,0.92)', 'rgba(255,209,102,0.9)');
+      text(msg, cx, cy + 1, 16, '#ffe9a8', 'center', 800);
+      ctx.globalAlpha = 1;
+    }
+    // keyboard reticle
+    if (reticle && reticle.panel === p) {
+      const cx = x + reticle.x, cy = PANEL_Y + reticle.y;
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(cx, cy, 19, 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(cx - 27, cy); ctx.lineTo(cx - 10, cy); ctx.moveTo(cx + 10, cy); ctx.lineTo(cx + 27, cy);
+      ctx.moveTo(cx, cy - 27); ctx.lineTo(cx, cy - 10); ctx.moveTo(cx, cy + 10); ctx.lineTo(cx, cy + 27);
+      ctx.stroke();
+    }
+    ctx.restore();
+    rr(x, PANEL_Y, PANEL_W, PANEL_H, 13);
+    ctx.strokeStyle = 'rgba(200,190,255,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+  }
+  effects = effects.filter((e) => t - e.at < 1.8 || e.kind === 'ring' && t - e.at < 2);
+  if (lensHeld || lensToggle) drawLens(t); else lensGeom = null;
+}
+
+// The signature magnifier: both pictures' same spot, zoomed, side by side
+// inside one lens, so a change flickers out at you as your eye crosses.
+function drawLens(t) {
+  const lv = levelOf(g);
+  // panel-local point under the cursor (either panel maps to the same spot)
+  let lx = mouse.x - PANEL_X[0], ly = mouse.y - PANEL_Y;
+  if (mouse.x > PANEL_X[1]) lx = mouse.x - PANEL_X[1];
+  lx = Math.max(0, Math.min(PANEL_W, lx)); ly = Math.max(0, Math.min(PANEL_H, ly));
+  const zoom = 1.6, lensW = 420, lensH = 252, half = lensW / 2;
+  const cx = Math.max(lensW / 2 + 10, Math.min(W - lensW / 2 - 10, mouse.x));
+  const cy = Math.max(PANEL_Y + lensH / 2 + 6, Math.min(PANEL_Y + PANEL_H - lensH / 2 - 6, mouse.y - 130));
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 26; ctx.shadowOffsetY = 10;
+  rr(cx - lensW / 2, cy - lensH / 2, lensW, lensH, 26);
+  ctx.fillStyle = '#0d0a24'; ctx.fill();
+  ctx.restore();
+  ctx.save();
+  rr(cx - lensW / 2, cy - lensH / 2, lensW, lensH, 26); ctx.clip();
+  for (let p = 0; p < 2; p++) {
+    const srcW = half / zoom, srcH = lensH / zoom;
+    const sx = Math.max(0, Math.min(PANEL_W - srcW, lx - srcW / 2));
+    const sy = Math.max(0, Math.min(PANEL_H - srcH, ly - srcH / 2));
+    ctx.drawImage(panelCanvas[p], sx, sy, srcW, srcH, cx - lensW / 2 + p * half, cy - lensH / 2, half, lensH);
+    // markers inside the lens too
+    for (const diff of lv.diffs) {
+      if (!g.found.has(diff.id)) continue;
+      const mx = cx - lensW / 2 + p * half + (diff.x - sx) * zoom;
+      const my = cy - lensH / 2 + (diff.y - sy) * zoom;
+      ctx.beginPath(); ctx.arc(mx, my, diff.r * zoom, 0, Math.PI * 2);
+      ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.stroke();
+    }
+    pill(cx - lensW / 2 + p * half + 10, cy - lensH / 2 + 10, 86, 26, 'rgba(13,10,36,0.75)');
+    text(p === 0 ? 'ORIGINAL' : 'CHANGED', cx - lensW / 2 + p * half + 53, cy - lensH / 2 + 24, 12.5,
+      p === 0 ? '#cfe8ff' : '#ffd166', 'center', 900);
+  }
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(cx - 2, cy - lensH / 2, 4, lensH);
+  ctx.restore();
+  lensGeom = { cx, cy, lensW, lensH, half, zoom, lx, ly };
+  rr(cx - lensW / 2, cy - lensH / 2, lensW, lensH, 26);
+  ctx.strokeStyle = '#ffd166'; ctx.lineWidth = 4; ctx.stroke();
+  // handle
+  ctx.strokeStyle = '#8a5f10'; ctx.lineWidth = 15; ctx.lineCap = 'round';
+  ctx.beginPath(); ctx.moveTo(cx + lensW / 2 - 26, cy + lensH / 2 - 16);
+  ctx.lineTo(cx + lensW / 2 + 34, cy + lensH / 2 + 44); ctx.stroke();
+  ctx.strokeStyle = '#c98d2e'; ctx.lineWidth = 9;
+  ctx.beginPath(); ctx.moveTo(cx + lensW / 2 - 26, cy + lensH / 2 - 16);
+  ctx.lineTo(cx + lensW / 2 + 34, cy + lensH / 2 + 44); ctx.stroke();
+  pill(cx - 104, cy - lensH / 2 - 34, 208, 27, 'rgba(16,12,42,0.94)', 'rgba(255,209,102,0.9)');
+  text('1.6x COMPARE LENS', cx, cy - lensH / 2 - 20, 14.5, '#ffe9a8', 'center', 900);
+}
+
+function drawStory(t) {
+  const y = 632;
+  pill(24, y, W - 48, 86, 'rgba(20,16,48,0.88)', 'rgba(160,148,230,0.4)');
+  text('THE STORY SO FAR — every difference is a word', 48, y + 17, 12.5, '#8f86c0', 'left', 900);
+  const parts = storyParts(g);
+  // tokenise into words; story words become capsule slots
+  const tokens = [];
+  for (const part of parts) {
+    if (part.word) tokens.push({ slot: true, word: part.word, found: part.found });
+    else for (const w of part.text.split(' ')) if (w) tokens.push({ slot: false, text: w });
+  }
+  ctx.font = '600 18px Georgia, serif';
+  const spaceW = 7;
+  let x = 48, lineY = y + 43;
+  let firstUnfound = true;
+  for (const tok of tokens) {
+    let wdt;
+    if (tok.slot) {
+      ctx.font = '700 17px Georgia, serif';
+      wdt = ctx.measureText(tok.found ? tok.word : '······').width + 22;
+    } else {
+      ctx.font = '600 18px Georgia, serif';
+      wdt = ctx.measureText(tok.text).width;
+    }
+    if (x + wdt > W - 48) { x = 48; lineY += 27; }
+    if (tok.slot) {
+      if (tok.found) {
+        ctx.save();
+        ctx.shadowColor = 'rgba(255,209,102,0.75)'; ctx.shadowBlur = 10;
+        pill(x, lineY - 14, wdt, 28, '#ffd166');
+        ctx.restore();
+        text(tok.word, x + wdt / 2, lineY + 1, 17, '#3a2a08', 'center', 700, 'Georgia, serif');
+      } else {
+        const pulse = firstUnfound && g.found.size === 0 && g.mode === 'play'
+          ? 0.55 + 0.45 * Math.sin(t * 3.4) : 0;
+        ctx.save();
+        ctx.setLineDash([5, 4]);
+        rr(x, lineY - 14, wdt, 28, 14);
+        ctx.fillStyle = 'rgba(30,24,66,0.9)'; ctx.fill();
+        ctx.strokeStyle = pulse ? `rgba(255,209,102,${0.45 + pulse * 0.55})` : 'rgba(160,148,220,0.8)';
+        ctx.lineWidth = pulse ? 2.6 : 1.8; ctx.stroke();
+        ctx.restore();
+        text('······', x + wdt / 2, lineY + 1, 17, 'rgba(180,168,240,0.9)', 'center', 700, 'Georgia, serif');
+        firstUnfound = false;
+      }
+    } else {
+      text(tok.text, x, lineY + 1, 18, '#efeaff', 'left', 600, 'Georgia, serif');
+    }
+    x += wdt + spaceW;
+  }
+}
+
+function drawFooter(t) {
+  const y = 722;
+  text('Click a difference in either picture', 26, y + 16, 15.5, '#cfc6f5', 'left', 700);
+  text('Z: magnifier lens (click inside it too) · Arrows + Enter: keyboard', 26, y + 42, 14, '#8f86c0', 'left', 600);
+  const lanterns = '●'.repeat(Math.max(0, g.hints)) + '○'.repeat(Math.max(0, 3 - g.hints));
+  button('hint', 838, y + 4, 196, 48, `HINT  ${lanterns}  (H)`, { size: 16 });
+  button('lens', 1046, y + 4, 104, 48, lensToggle ? 'LENS ON' : 'LENS', { size: 15 });
+  button('mute', 1160, y + 4, 94, 48, g.muted ? 'SOUND OFF' : 'SOUND', { size: 14 });
+}
+
+function drawTitle(t) {
+  // No card: the title sits in the sky band so the live attract demo —
+  // boat, pier lantern, lighthouse — stays fully visible behind it.
+  ctx.save();
+  ctx.shadowColor = 'rgba(10,6,30,0.85)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
+  text('SECOND LOOK', 640, 128, 56, '#ffe9a8', 'center', 900, 'Georgia, serif');
+  text('Two pictures. One of them is lying.', 640, 172, 21, '#ffffff', 'center', 700, 'Georgia, serif');
+  text('Click every difference — each one rewrites a word of the story below.', 640, 202, 16.5, '#efeaff', 'center', 600);
+  ctx.restore();
+  button('start', 510, 452, 260, 54, '▶  START LOOKING', { primary: true, size: 20 });
+  text('5 scenes · magnifier lens · hint firefly · combos & stars'
+    + (bestScore > 0 ? ` · best ${bestScore.toLocaleString()}` : ''),
+    640, 532, 15, '#cfc6f5', 'center', 700);
+  LEVELS.forEach((lv, i) => {
+    const cx = 640 + (i - 2) * 118;
+    button(`level-${i}`, cx - 52, 556, 104, 40, `${i + 1}. ${lv.name.split(' ')[0]}`, { size: 14 });
+  });
+}
+
+function drawIntro(t) {
+  // Seamless ribbon: names the scene while the player is already looking.
+  const lv = levelOf(g);
+  const age = t - introAt;
+  const a = Math.min(1, age / 0.25, Math.max(0, (1.9 - age) / 0.45));
+  ctx.globalAlpha = a;
+  pill(340, 92, 600, 58, 'rgba(16,12,42,0.92)', 'rgba(255,209,102,0.85)');
+  text(`LEVEL ${g.level + 1} · ${lv.name.toUpperCase()} ${lv.sub.toUpperCase()}`, 640, 112, 19, '#ffe9a8', 'center', 900);
+  text(`${lv.seedLine}  Find ${lv.diffs.length} differences.`, 640, 136, 15.5, '#efeaff', 'center', 600, 'Georgia, serif');
+  ctx.globalAlpha = 1;
+}
+
+function drawEndCard(t) {
+  const lv = levelOf(g);
+  ctx.fillStyle = 'rgba(10,8,30,0.45)'; ctx.fillRect(0, PANEL_Y, W, PANEL_H);
+  rr(330, 196, 620, 372, 24); ctx.fillStyle = 'rgba(16,12,42,0.96)'; ctx.fill();
+  rr(330, 196, 620, 372, 24); ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 2.6; ctx.stroke();
+  if (g.mode === 'complete') {
+    text('EVERY STORY TOLD', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
+    text(`You found all ${g.totalFound} differences across five scenes.`, 640, 292, 18, '#efeaff', 'center', 600);
+  } else if (g.mode === 'clear') {
+    text('SCENE COMPLETE', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
+    for (let i = 0; i < 3; i++) {
+      const cx = 640 + (i - 1) * 62;
+      ctx.save(); ctx.translate(cx, 302); ctx.rotate(-Math.PI / 2);
+      ctx.beginPath();
+      for (let k = 0; k < 10; k++) {
+        const a = (k / 10) * Math.PI * 2, rad = k % 2 ? 11 : 25;
+        k ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath();
+      ctx.fillStyle = i < g.stars ? '#ffd166' : 'rgba(160,148,220,0.3)'; ctx.fill();
+      ctx.restore();
+    }
+  } else {
+    text('TIME UP', 640, 248, 40, '#ff9d8a', 'center', 900, 'Georgia, serif');
+    text(`${remaining(g)} difference${remaining(g) === 1 ? '' : 's'} still hiding in ${lv.name}.`, 640, 292, 18, '#efeaff', 'center', 600);
+  }
+  // completed / partial story, wrapped
+  ctx.font = 'italic 600 18px Georgia, serif';
+  const story = g.mode === 'timeup' ? null : storyComplete(g);
+  if (story) {
+    const words = story.split(' ');
+    let line = '', ly = 348;
+    for (const w of words) {
+      if (ctx.measureText(`${line} ${w}`).width > 540) {
+        text(line, 640, ly, 18, '#cfc6f5', 'center', 600, 'Georgia, serif'); ly += 25; line = w;
+      } else line = line ? `${line} ${w}` : w;
+    }
+    text(line, 640, ly, 18, '#cfc6f5', 'center', 600, 'Georgia, serif');
+  }
+  text(`Score ${g.score.toLocaleString()}   ·   Accuracy ${accuracy(g)}%${g.bonus ? `   ·   Time bonus +${g.bonus}` : ''}`,
+    640, 452, 17, '#ffd166', 'center', 800);
+  if (g.mode === 'clear') button('next', 500, 482, 280, 54, `NEXT: ${LEVELS[g.level + 1].name.toUpperCase()} ▶`, { primary: true, size: 17 });
+  else if (g.mode === 'timeup') button('retry', 500, 482, 280, 54, '↻  TRY AGAIN', { primary: true, size: 19 });
+  else button('again', 500, 482, 280, 54, '↻  PLAY AGAIN', { primary: true, size: 19 });
+  button('menu', 806, 482, 110, 54, 'MENU', { size: 15 });
+}
+
+function drawHelp() {
+  rr(290, 150, 700, 470, 24); ctx.fillStyle = 'rgba(16,12,42,0.97)'; ctx.fill();
+  rr(290, 150, 700, 470, 24); ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 2.4; ctx.stroke();
+  text('HOW TO PLAY', 640, 196, 34, '#ffe9a8', 'center', 900, 'Georgia, serif');
+  const lines = [
+    'The right picture has quietly changed. Click each difference',
+    'in EITHER picture — a gold ring stamps both, and a word of',
+    'the story below is revealed.',
+    '',
+    'Wrong click: −50 points, −3 seconds, combo lost.',
+    'Find differences quickly to build a combo up to x5.',
+    'Press Z (or hold the right mouse button) for the magnifier lens:',
+    'it shows the same spot in both pictures, zoomed, side by side —',
+    'and you can click a difference right inside the lens.',
+    'H (or the HINT button) sends a firefly to circle one hiding',
+    'difference. Clearing a scene earns a hint back.',
+    'Keyboard: arrow keys move the reticle, Enter clicks,',
+    'Tab switches picture, M mutes.',
+  ];
+  lines.forEach((line, i) => text(line, 640, 240 + i * 27, 17.5, '#efeaff', 'center', 600));
+  button('close-help', 540, 548, 200, 50, 'GOT IT', { primary: true, size: 18 });
+}
+
+/* ---------------- input ---------------- */
+function toGame(ev) {
+  const rect = canvas.getBoundingClientRect();
+  return {
+    x: (ev.clientX - rect.left) / rect.width * W,
+    y: (ev.clientY - rect.top) / rect.height * H,
+  };
+}
+function panelAt(x, y) {
+  if (y < PANEL_Y || y > PANEL_Y + PANEL_H) return null;
+  for (let p = 0; p < 2; p++) {
+    if (x >= PANEL_X[p] && x <= PANEL_X[p] + PANEL_W) {
+      return { panel: p, x: x - PANEL_X[p], y: y - PANEL_Y };
+    }
+  }
+  return null;
+}
+function doClick(x, y) {
+  const hit = panelAt(x, y);
+  if (!hit) return;
+  const ev = clickAt(g, hit.panel, hit.x, hit.y);
+  const t = now();
+  if (ev.type === 'found') {
+    effects.push({ kind: 'ring', diff: ev.diff, at: t }, { kind: 'sparks', diff: ev.diff, at: t }, { kind: 'label', diff: ev.diff, gained: ev.gained, panel: hit.panel, at: t });
+    audio.sfxFound(ev.combo);
+    announce(`Found: ${ev.diff.label}. ${remaining(g)} left.`);
+    if (g.mode === 'clear' || g.mode === 'complete') { audio.sfxClear(); saveBest(); }
+  } else if (ev.type === 'wrong') {
+    effects.push({ kind: 'x', panel: hit.panel, x: hit.x, y: hit.y, at: t });
+    shake = 1;
+    audio.sfxWrong();
+    announce(`Not a difference. ${remaining(g)} left.`);
+  } else if (ev.type === 'already') {
+    audio.sfxClick();
+  } else if (ev.type === 'near') {
+    effects.push({ kind: 'near', panel: hit.panel, x: hit.x, y: hit.y, at: t });
+    audio.sfxClick();
+    announce('Almost! A difference is right there.');
+  } else if (ev.type === 'wrong-cooldown') {
+    effects.push({ kind: 'x', panel: hit.panel, x: hit.x, y: hit.y, at: t });
+  }
+}
+function pressButton(id) {
+  audio.ensureAudio(); audio.sfxClick();
+  if (id === 'start') startRun(0);
+  else if (id.startsWith('level-')) startRun(Number(id.slice(6)));
+  else if (id === 'next') { nextLevel(g); beginPlay(g); introAt = now(); effects = []; audio.sfxWhoosh(); audio.startPad(levelOf(g).id); }
+  else if (id === 'retry') { const lv = g.level; startLevel(g, lv); beginPlay(g); introAt = now(); effects = []; audio.startPad(levelOf(g).id); }
+  else if (id === 'again') startRun(0);
+  else if (id === 'menu') { audio.stopPad(); resetAttract(); }
+  else if (id === 'hint') doHint();
+  else if (id === 'lens') lensToggle = !lensToggle;
+  else if (id === 'mute') { g.muted = !g.muted; audio.setMuted(g.muted); }
+  else if (id === 'close-help') showHelp = false;
+}
+function doHint() {
+  const diff = useHint(g);
+  if (diff) { audio.sfxHint(); announce('The firefly is circling a difference.'); }
+}
+canvas.addEventListener('pointermove', (ev) => { const p = toGame(ev); mouse.x = p.x; mouse.y = p.y; });
+canvas.addEventListener('pointerdown', (ev) => {
+  const p = toGame(ev); mouse.x = p.x; mouse.y = p.y;
+  audio.ensureAudio();
+  if (ev.button === 2) { lensHeld = true; return; }
+  if (ev.button !== 0) return;
+  const btn = [...buttons].reverse().find((b) => p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.y + b.h);
+  if (btn) { pressButton(btn.id); return; }
+  if (g.mode === 'title') {
+    const hit = panelAt(p.x, p.y);
+    startRun(0);
+    if (hit) doClick(p.x, p.y);
+    return;
+  }
+  if (g.mode === 'play') {
+    if (lensGeom && Math.abs(p.x - lensGeom.cx) <= lensGeom.lensW / 2
+        && Math.abs(p.y - lensGeom.cy) <= lensGeom.lensH / 2) {
+      const side = p.x < lensGeom.cx ? 0 : 1;
+      const srcW = lensGeom.half / lensGeom.zoom, srcH = lensGeom.lensH / lensGeom.zoom;
+      const sx = Math.max(0, Math.min(PANEL_W - srcW, lensGeom.lx - srcW / 2));
+      const sy = Math.max(0, Math.min(PANEL_H - srcH, lensGeom.ly - srcH / 2));
+      const localX = sx + (p.x - (lensGeom.cx - lensGeom.lensW / 2 + side * lensGeom.half)) / lensGeom.zoom;
+      const localY = sy + (p.y - (lensGeom.cy - lensGeom.lensH / 2)) / lensGeom.zoom;
+      doClick(PANEL_X[side] + localX, PANEL_Y + localY);
+      return;
+    }
+    doClick(p.x, p.y);
+  }
+});
+window.addEventListener('pointerup', () => { lensHeld = false; });
+canvas.addEventListener('contextmenu', (ev) => ev.preventDefault());
+window.addEventListener('keydown', (ev) => {
+  const k = ev.key.toLowerCase();
+  if (k === 'z' && !ev.repeat) lensToggle = !lensToggle;
+  else if (k === 'h') { audio.ensureAudio(); doHint(); }
+  else if (k === 'm') { g.muted = !g.muted; audio.setMuted(g.muted); }
+  else if (k === '?') showHelp = !showHelp;
+  else if (k === ' ' || k === 'enter') {
+    ev.preventDefault(); audio.ensureAudio();
+    if (g.mode === 'title') startRun(0);
+    else if (g.mode === 'play' && reticle) doClick(PANEL_X[reticle.panel] + reticle.x, PANEL_Y + reticle.y);
+    else if (g.mode === 'clear') pressButton('next');
+    else if (g.mode === 'timeup') pressButton('retry');
+    else if (g.mode === 'complete') pressButton('again');
+  } else if (k === 'tab') {
+    ev.preventDefault();
+    reticle = reticle || { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2 };
+    reticle.panel = 1 - reticle.panel;
+  } else if (k.startsWith('arrow')) {
+    ev.preventDefault();
+    reticle = reticle || { panel: 0, x: PANEL_W / 2, y: PANEL_H / 2 };
+    const step = ev.shiftKey ? 42 : 16;
+    if (k === 'arrowleft') reticle.x -= step;
+    if (k === 'arrowright') reticle.x += step;
+    if (k === 'arrowup') reticle.y -= step;
+    if (k === 'arrowdown') reticle.y += step;
+    reticle.x = Math.max(8, Math.min(PANEL_W - 8, reticle.x));
+    reticle.y = Math.max(8, Math.min(PANEL_H - 8, reticle.y));
+    mouse.x = PANEL_X[reticle.panel] + reticle.x;
+    mouse.y = PANEL_Y + reticle.y;
+  }
+});
+
+
+function fit() {
+  const scale = Math.min(window.innerWidth / W, window.innerHeight / H);
+  canvas.style.width = `${Math.floor(W * scale)}px`;
+  canvas.style.height = `${Math.floor(H * scale)}px`;
+}
+window.addEventListener('resize', fit);
+fit();
+requestAnimationFrame(frame);
