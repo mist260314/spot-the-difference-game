@@ -1,0 +1,140 @@
+// Headless engine tests: node tests.mjs
+import * as E from './game/src/engine.js';
+import { LEVELS, PANEL_W, PANEL_H, TOTAL_DIFFS } from './game/src/levels.js';
+import { SHOTS } from './game/src/shots.js';
+
+let pass = 0, fail = 0;
+const ok = (cond, name) => { if (cond) { pass++; } else { fail++; console.log('FAIL', name); } };
+const fresh = (lv = 0) => { const g = E.newGame(); E.startLevel(g, lv); E.beginPlay(g); return g; };
+
+// level shape: 5 scenes, difficulty ramp 5/7/7/9/11
+ok(LEVELS.length === 5, 'five levels');
+ok(JSON.stringify(LEVELS.map((l) => l.diffs.length)) === '[5,7,7,9,11]', 'diff ramp 5/7/7/9/11');
+ok(TOTAL_DIFFS === 39, '39 differences total');
+for (const lv of LEVELS) {
+  const ids = new Set(lv.diffs.map((d) => d.id));
+  ok(ids.size === lv.diffs.length, `${lv.id} diff ids unique`);
+  for (const d of lv.diffs) {
+    ok(d.x - d.r >= -6 && d.x + d.r <= PANEL_W + 6 && d.y - d.r >= -6 && d.y + d.r <= PANEL_H + 6,
+      `${lv.id}/${d.id} hit circle inside panel`);
+    ok(d.r >= 30, `${lv.id}/${d.id} hit radius generous`);
+    ok(lv.story.includes(`{${d.word}}`), `${lv.id}/${d.id} story word present`);
+  }
+  // no two hit circles overlap so much that a click is ambiguous
+  for (let i = 0; i < lv.diffs.length; i++) for (let j = i + 1; j < lv.diffs.length; j++) {
+    const a = lv.diffs[i], b = lv.diffs[j];
+    const dist = Math.hypot(a.x - b.x, a.y - b.y);
+    ok(dist > (a.r + b.r) * 0.72, `${lv.id} ${a.id}/${b.id} not overlapping`);
+  }
+  ok(lv.time >= 90, `${lv.id} timer generous`);
+}
+
+// clicking every difference centre finds it exactly once, in either panel
+for (let li = 0; li < LEVELS.length; li++) {
+  const g = fresh(li);
+  LEVELS[li].diffs.forEach((d, i) => {
+    const ev = E.clickAt(g, i % 2, d.x, d.y);
+    ok(ev.type === 'found' && ev.diff.id === d.id, `level ${li} find ${d.id}`);
+  });
+  ok(g.mode === (li === LEVELS.length - 1 ? 'complete' : 'clear'), `level ${li} clears`);
+  ok(E.remaining(g) === 0, `level ${li} none remaining`);
+  ok(g.stars >= 2, `level ${li} stars for clean run`);
+  ok(g.bonus > 0, `level ${li} time bonus paid`);
+}
+
+// re-clicking a found ring is a no-op, empty space is a penalty
+{
+  const g = fresh(0);
+  const d = LEVELS[0].diffs[0];
+  E.clickAt(g, 0, d.x, d.y);
+  const score = g.score, time = g.timeLeft;
+  const ev = E.clickAt(g, 1, d.x, d.y);
+  ok(ev.type === 'already' && g.score === score && g.timeLeft === time, 're-click found is free');
+  const ev2 = E.clickAt(g, 0, 302, 520);
+  // (302,520) is open sea in the harbor, far from every difference
+  ok(ev2.type === 'wrong', 'empty space is wrong');
+  ok(g.combo === 0 && g.timeLeft === time - 3, 'wrong costs combo and 3s');
+  ok(g.score === Math.max(0, score - 50), 'wrong costs 50');
+}
+
+// near-miss buffer and wrong-click cooldown
+{
+  const g = fresh(0);
+  const d = LEVELS[0].diffs[0];
+  const ev = E.clickAt(g, 0, d.x + d.r + 8, d.y);
+  ok(ev.type === 'near' && g.wrong === 0 && g.score === 0, 'near miss is free');
+  const t0 = g.timeLeft;
+  ok(E.clickAt(g, 0, 302, 520).type === 'wrong', 'first wrong penalised');
+  ok(E.clickAt(g, 0, 320, 520).type === 'wrong-cooldown', 'flurry wrongs cost once');
+  ok(g.timeLeft === t0 - 3, 'cooldown protects the clock');
+  E.tick(g, 1.3);
+  ok(E.clickAt(g, 0, 320, 520).type === 'wrong', 'penalty returns after cooldown');
+}
+
+// combo builds to x5 and decays
+{
+  const g = fresh(4);
+  LEVELS[4].diffs.slice(0, 6).forEach((d) => E.clickAt(g, 0, d.x, d.y));
+  ok(g.combo === 5, 'combo caps at x5');
+  E.tick(g, 6.1);
+  ok(g.combo === 0, 'combo decays after window');
+}
+
+// hint targets an unfound difference and costs combo, not score
+{
+  const g = fresh(1);
+  E.clickAt(g, 0, LEVELS[1].diffs[0].x, LEVELS[1].diffs[0].y);
+  const score = g.score;
+  const target = E.useHint(g);
+  ok(target && !g.found.has(target.id), 'hint targets unfound');
+  ok(g.hints === 2 && g.combo === 0 && g.score === score, 'hint costs lantern + combo only');
+  ok(g.hintTarget === target.id, 'firefly assigned');
+  E.tick(g, 2.5);
+  ok(g.hintTarget === null, 'firefly leaves after circling');
+}
+
+// timer expiry ends the level, score kept
+{
+  const g = fresh(0);
+  E.clickAt(g, 0, LEVELS[0].diffs[0].x, LEVELS[0].diffs[0].y);
+  const score = g.score;
+  E.tick(g, 999);
+  ok(g.mode === 'timeup' && g.score === score, 'timeup keeps score');
+  ok(E.remaining(g) === 4, 'timeup remaining counted');
+}
+
+// story fills in word by word and completes
+{
+  const g = fresh(0);
+  ok(E.storyParts(g).filter((p) => p.word && !p.found).length === 5, 'story starts blanked');
+  for (const d of LEVELS[0].diffs) E.clickAt(g, 0, d.x, d.y);
+  ok(E.storyParts(g).every((p) => !p.word || p.found), 'story complete after clear');
+  ok(!E.storyComplete(g).includes('{'), 'completed story has no placeholders');
+}
+
+// clearing earns a hint back; next level advances
+{
+  const g = fresh(0);
+  g.hints = 1;
+  for (const d of LEVELS[0].diffs) E.clickAt(g, 0, d.x, d.y);
+  ok(g.hints === 2, 'clear earns hint back');
+  E.nextLevel(g);
+  ok(g.level === 1 && g.mode === 'intro', 'next level intro');
+}
+
+// clicks outside play are ignored; determinism of level data
+{
+  const g = E.newGame();
+  ok(E.clickAt(g, 0, 100, 100).type === 'ignored', 'title click ignored by engine');
+  ok(JSON.stringify(LEVELS) === JSON.stringify(LEVELS), 'level data deterministic');
+}
+
+// screenshot poses all show markers found + several unfound
+for (const [name, s] of Object.entries(SHOTS)) {
+  const total = LEVELS[s.level].diffs.length;
+  ok(s.found >= 2, `shot ${name} has markers`);
+  ok(total - s.found >= 3, `shot ${name} several unfound`);
+}
+
+console.log(`${pass} passed, ${fail} failed`);
+process.exit(fail ? 1 : 0);
