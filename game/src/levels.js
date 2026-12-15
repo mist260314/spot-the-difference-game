@@ -1,0 +1,90 @@
+// SECOND LOOK — level data. Each scene is drawn twice from the same code;
+// the right panel applies the level's mutations. A mutation is data: where
+// it is (panel-local coords, panel is 604x540), how generous its hit circle
+// is, what kind of change it is, and the story word it reveals when found.
+// The scene painters in scenes.js read these ids, so what you see, what you
+// can click, and what the tests enumerate can never drift apart.
+
+export const PANEL_W = 604;
+export const PANEL_H = 540;
+
+const d = (id, x, y, r, kind, word, label) => ({ id, x, y, r, kind, word, label });
+
+export const LEVELS = [
+  {
+    id: 'harbor', name: 'Lantern Harbor', sub: 'at dusk', seed: 1101, time: 90,
+    seedLine: 'The lighthouse keeper left at dawn…',
+    story: 'The keeper took the {sail} boat, doused the {lamp}, and followed the {gull} past a {lantern} lit for someone flying the {flag} flag.',
+    diffs: [
+      d('boat-sail', 150, 425, 46, 'color', 'sail', 'The sail changed colour'),
+      d('lighthouse-lamp', 488, 118, 42, 'light', 'lamp', 'The lighthouse lamp went out'),
+      d('gull', 298, 104, 36, 'missing', 'gull', 'A gull vanished'),
+      d('pier-lantern', 382, 356, 38, 'added', 'lantern', 'A lantern appeared on the pier'),
+      d('house-flag', 92, 202, 36, 'flipped', 'flag', 'The house flag flipped'),
+    ],
+  },
+  {
+    id: 'alpine', name: 'Alpine Observatory', sub: 'under the aurora', seed: 2202, time: 105,
+    seedLine: 'She charted one star too many…',
+    story: 'Under a {moon} moon she swung the {telescope}, past the {pine} that was not there, toward a {window} still lit, a {constellation} uncharted, a {scarf} left behind, and a second {aurora}.',
+    diffs: [
+      d('moon', 92, 88, 40, 'shape', 'moon', 'The moon filled in'),
+      d('telescope', 332, 202, 44, 'moved', 'telescope', 'The telescope swung round'),
+      d('pine', 118, 372, 40, 'added', 'pine', 'A pine grew overnight'),
+      d('cabin-window', 474, 398, 38, 'light', 'window', 'The cabin window went dark'),
+      d('constellation', 522, 92, 38, 'count', 'constellation', 'New stars joined the chart'),
+      d('snowman-scarf', 216, 452, 38, 'color', 'scarf', 'The snowman changed scarves'),
+      d('aurora-band', 308, 62, 42, 'pattern', 'aurora', 'A second aurora band appeared'),
+    ],
+  },
+  {
+    id: 'desert', name: 'Desert Caravan', sub: 'at noon', seed: 3303, time: 110,
+    seedLine: 'The caravan swore the oasis moved…',
+    story: 'The {sun} swelled, the camel traded its {blanket}, the palm dropped its {dates}, the tent grew {stripes}, a {pot} appeared, a {hawk} vanished, and the cactus bloomed {flower}.',
+    diffs: [
+      d('sun', 502, 96, 46, 'resized', 'sun', 'The sun grew'),
+      d('camel-blanket', 302, 388, 46, 'color', 'blanket', 'The camel blanket changed colour'),
+      d('palm-dates', 112, 296, 40, 'count', 'dates', 'The palm lost its dates'),
+      d('tent-stripes', 452, 356, 44, 'pattern', 'stripes', 'The tent gained stripes'),
+      d('clay-pot', 182, 472, 36, 'added', 'pot', 'A clay pot appeared'),
+      d('hawk', 224, 118, 36, 'missing', 'hawk', 'The hawk vanished'),
+      d('cactus-flower', 542, 448, 36, 'color', 'flower', 'The cactus flower changed colour'),
+    ],
+  },
+  {
+    id: 'kyoto', name: 'Kyoto Alley', sub: 'in autumn', seed: 4404, time: 130,
+    seedLine: 'The cat knew which shop had changed…',
+    story: 'Shop {number} renumbered itself, the cat flicked its {tail}, a {lantern} went dark, the maple turned {maple}, the machine stocked {soda}, a {tile} slipped, an {umbrella} waited, the {curtain} changed, and the bicycle grew a {wheel}.',
+    diffs: [
+      d('shop-number', 502, 176, 38, 'letter', 'number', 'The shop number changed'),
+      d('cat-tail', 152, 326, 38, 'flipped', 'tail', 'The cat flicked its tail the other way'),
+      d('alley-lantern', 332, 146, 38, 'light', 'lantern', 'An alley lantern went dark'),
+      d('maple', 92, 138, 44, 'color', 'maple', 'The maple turned gold'),
+      d('vending-soda', 542, 398, 38, 'color', 'soda', 'The vending machine restocked'),
+      d('roof-tile', 262, 312, 38, 'missing', 'tile', 'A roof tile slipped away'),
+      d('umbrella', 466, 472, 40, 'added', 'umbrella', 'An umbrella appeared'),
+      d('curtain', 182, 432, 40, 'pattern', 'curtain', 'The curtain pattern changed'),
+      d('bike-wheel', 322, 484, 38, 'resized', 'wheel', 'The bicycle wheel grew'),
+    ],
+  },
+  {
+    id: 'temple', name: 'Sunken Temple', sub: 'below the light', seed: 5505, time: 150,
+    seedLine: 'Something down here is still counting…',
+    story: 'The chest held {gems}, the {fish} thinned, the turtle turned {turtle}, the statue opened its {eye}, the {coral} blushed, a {jellyfish} drifted off, the column {crack}ed, the {bubbles} doubled, a {pearl} waited, the shell wore {shell}, and the {manta} was gone.',
+    diffs: [
+      d('chest-gems', 302, 468, 44, 'color', 'gems', 'The treasure changed colour'),
+      d('fish-school', 142, 148, 42, 'count', 'fish', 'The fish school thinned'),
+      d('turtle', 472, 178, 44, 'flipped', 'turtle', 'The turtle turned around'),
+      d('statue-eye', 302, 216, 40, 'light', 'eye', 'The statue opened its eye'),
+      d('coral', 92, 458, 40, 'color', 'coral', 'The coral changed colour'),
+      d('jellyfish', 532, 322, 38, 'missing', 'jellyfish', 'A jellyfish drifted away'),
+      d('column-crack', 172, 332, 38, 'pattern', 'crack', 'A crack spread down the column'),
+      d('bubbles', 424, 382, 38, 'count', 'bubbles', 'More bubbles rose'),
+      d('pearl', 212, 504, 32, 'added', 'pearl', 'A pearl appeared'),
+      d('shell', 542, 482, 36, 'pattern', 'shell', 'The shell pattern changed'),
+      d('manta', 382, 88, 42, 'missing', 'manta', 'The manta ray vanished'),
+    ],
+  },
+];
+
+export const TOTAL_DIFFS = LEVELS.reduce((n, l) => n + l.diffs.length, 0);
