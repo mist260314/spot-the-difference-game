@@ -2,6 +2,7 @@
 import * as E from './game/src/engine.js';
 import { LEVELS, PANEL_W, PANEL_H, TOTAL_DIFFS } from './game/src/levels.js';
 import { SHOTS } from './game/src/shots.js';
+import { ambient, drawScene } from './game/src/scenes.js';
 
 let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) { pass++; } else { fail++; console.log('FAIL', name); } };
@@ -157,6 +158,45 @@ for (let li = 0; li < LEVELS.length; li++) {
   g2.wrong = 1;
   for (const d of ds) E.clickAt(g2, 0, d.x, d.y);
   ok(g2.perfectBonus === 0, 'no perfect bonus after a wrong click');
+}
+
+// synchronised ambient life: the breathing layer (birds, glints, twinkles,
+// falling leaves, fish, breathing bulbs) is a pure function of scene, time
+// and seed with NO mutation input, so both panels receive identical draw
+// calls and it can never fake or hide a difference. A recording fake
+// context proves byte-for-byte identical op streams at the same time,
+// and different streams a second later (it really animates).
+{
+  const recorder = () => {
+    const ops = [];
+    const grad = (kind, args) => ({
+      addColorStop: (o, col) => ops.push(`stop ${o} ${col}`),
+      toString: () => `${kind}(${args.map((a) => Math.round(a * 1000) / 1000).join(',')})`,
+    });
+    const ctx = new Proxy({}, {
+      get: (_, prop) => {
+        if (prop === 'createLinearGradient') return (...a) => grad('lin', a);
+        if (prop === 'createRadialGradient') return (...a) => grad('rad', a);
+        return (...a) => ops.push(`${String(prop)} ${a.map((v) => typeof v === 'number' ? Math.round(v * 1000) / 1000 : v).join(' ')}`);
+      },
+      set: (_, prop, v) => { ops.push(`set ${String(prop)} ${v}`); return true; },
+    });
+    return { ctx, ops };
+  };
+  ok(ambient.length === 4, 'ambient takes no mutation set');
+  for (const lv of LEVELS) {
+    const a = recorder(); ambient(a.ctx, lv.id, 2.35, lv.seed);
+    const b = recorder(); ambient(b.ctx, lv.id, 2.35, lv.seed);
+    ok(a.ops.length > 60, `${lv.id} ambient layer is substantial (${a.ops.length} ops)`);
+    ok(JSON.stringify(a.ops) === JSON.stringify(b.ops), `${lv.id} ambient identical on both panels`);
+    const later = recorder(); ambient(later.ctx, lv.id, 3.35, lv.seed);
+    ok(JSON.stringify(a.ops) !== JSON.stringify(later.ops), `${lv.id} ambient animates over time`);
+    // full scene still draws headlessly in both mutation states
+    const p0 = recorder(); drawScene(p0.ctx, lv, false, 2.35);
+    const p1 = recorder(); drawScene(p1.ctx, lv, true, 2.35);
+    ok(p0.ops.length > 300 && p1.ops.length > 300, `${lv.id} drawScene runs headless`);
+    ok(JSON.stringify(p0.ops) !== JSON.stringify(p1.ops), `${lv.id} panels still differ where clues live`);
+  }
 }
 
 // screenshot poses all show markers found + several unfound
