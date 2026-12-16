@@ -1614,11 +1614,191 @@ function enrich(c, id, t, seed) {
   c.restore();
 }
 
+/* ---------------- synchronised ambient life ----------------
+   Round-6 polish: every scene breathes. This pass is a pure function of
+   (scene id, time, seed) — it takes NO mutation set, so it is drawn
+   pixel-identically on both panels by construction and can never fake
+   or hide a difference. Screenshot poses freeze time, so the hand-in
+   shots stay perfectly reproducible. */
+function bird(c, x, y, s, flap, col) {
+  c.strokeStyle = col; c.lineWidth = 2.2 * s; c.lineCap = 'round';
+  const lift = Math.sin(flap) * 4.4 * s;
+  c.beginPath();
+  c.moveTo(x - 11 * s, y - lift); c.quadraticCurveTo(x - 4 * s, y + 2.4 * s, x, y);
+  c.quadraticCurveTo(x + 4 * s, y + 2.4 * s, x + 11 * s, y - lift);
+  c.stroke();
+}
+function sparkle(c, x, y, r, alpha, col) {
+  c.save(); c.globalAlpha = alpha; c.fillStyle = col;
+  c.beginPath();
+  c.moveTo(x, y - r); c.quadraticCurveTo(x, y, x + r, y);
+  c.quadraticCurveTo(x, y, x, y + r); c.quadraticCurveTo(x, y, x - r, y);
+  c.quadraticCurveTo(x, y, x, y - r); c.fill();
+  c.restore();
+}
+export function ambient(c, id, t, seed) {
+  const rng = makeRng(seed + 4242);
+  c.save();
+  if (id === 'harbor') {
+    // a distant gull flock crossing the dusk, wings beating
+    for (let i = 0; i < 6; i++) {
+      const speed = 17 + (i % 3) * 5;
+      const x = ((rng() * (W + 160) + t * speed) % (W + 160)) - 80;
+      const y = 34 + rng() * 44 + Math.sin(t * 1.7 + i * 2.1) * 4;
+      bird(c, x, y, 0.55 + rng() * 0.4, t * 6 + i * 1.9, 'rgba(253,246,236,0.85)');
+    }
+    // water glints drifting and twinkling across the whole harbour
+    for (let i = 0; i < 42; i++) {
+      const y = 402 + rng() * 128;
+      const x = ((rng() * W + t * (5 + rng() * 9)) % W);
+      const tw = 0.5 + 0.5 * Math.sin(t * 2.6 + i * 2.7);
+      c.globalAlpha = 0.10 + tw * 0.30;
+      c.fillStyle = i % 4 ? '#ffd98a' : '#a8ecdf';
+      rr(c, x, y, 7 + rng() * 20, 2.2, 1.1); c.fill();
+    }
+    c.globalAlpha = 1;
+    // lantern halos breathing on the pier
+    for (const [x, y] of [[322, 362], [452, 362]]) {
+      glow(c, x, y, 40 + Math.sin(t * 2.3 + x) * 6, '#ffb84d', 0.30);
+    }
+  } else if (id === 'alpine') {
+    // bright stars twinkling with cross sparkles
+    for (let i = 0; i < 26; i++) {
+      const x = rng() * W, y = rng() * 300;
+      const tw = 0.5 + 0.5 * Math.sin(t * (1.6 + rng() * 2.2) + i * 2.4);
+      sparkle(c, x, y, 3 + tw * 5.5, 0.16 + tw * 0.62, i % 5 ? '#eaf6ff' : '#ffe9c8');
+    }
+    // a shooting star every ~7 seconds, same arc on both panels
+    const u = (t % 7) / 7;
+    if (u < 0.16) {
+      const p = u / 0.16, x = 120 + p * 300, y = 46 + p * 92;
+      const tail = c.createLinearGradient(x, y, x - 74, y - 23);
+      tail.addColorStop(0, 'rgba(255,255,255,0.95)');
+      tail.addColorStop(1, 'rgba(255,255,255,0)');
+      c.strokeStyle = tail; c.lineWidth = 2.8; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y); c.lineTo(x - 74, y - 23); c.stroke();
+      sparkle(c, x, y, 7, 0.95, '#ffffff');
+    }
+    // snowfield glitter
+    for (let i = 0; i < 30; i++) {
+      const x = rng() * W, y = 442 + rng() * 88;
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.1 + i * 3.3);
+      sparkle(c, x, y, 2.4 + tw * 3.2, 0.10 + tw * 0.4, '#ffffff');
+    }
+  } else if (id === 'desert') {
+    // birds circling a thermal high over the dunes
+    for (let i = 0; i < 5; i++) {
+      const a = t * 0.42 + i * 1.26, rad = 52 + (i % 3) * 26;
+      const x = 318 + Math.cos(a) * rad, y = 96 + Math.sin(a) * rad * 0.34;
+      bird(c, x, y, 0.62, t * 5.2 + i * 2.2, 'rgba(90,58,40,0.8)');
+    }
+    // wind-blown sand streaks skimming the dune crests
+    for (let i = 0; i < 22; i++) {
+      const y = 356 + rng() * 150;
+      const x = ((rng() * (W + 120) + t * (34 + rng() * 30)) % (W + 120)) - 60;
+      c.globalAlpha = 0.10 + rng() * 0.16;
+      c.strokeStyle = '#fff3d0'; c.lineWidth = 2; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(x, y);
+      c.quadraticCurveTo(x + 22, y - 3, x + 46 + rng() * 26, y);
+      c.stroke();
+    }
+    c.globalAlpha = 1;
+    // oasis surface sparkles
+    for (let i = 0; i < 12; i++) {
+      const x = 44 + rng() * 136, y = 438 + rng() * 20;
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.4 + i * 2.9);
+      sparkle(c, x, y, 2.6 + tw * 3.4, 0.18 + tw * 0.5, '#eafffb');
+    }
+  } else if (id === 'kyoto') {
+    // maple leaves drifting the whole length of the alley
+    const cols = ['#d94f3a', '#e8763a', '#f2b04e', '#c23a2e'];
+    for (let i = 0; i < 22; i++) {
+      const fall = 15 + rng() * 13;
+      const x = ((rng() * W + Math.sin(t * 1.1 + i * 2.6) * 17) % W + W) % W;
+      const y = (rng() * (H + 40) + t * fall) % (H + 40) - 20;
+      c.save(); c.translate(x, y); c.rotate(t * (0.9 + rng()) + i * 1.7);
+      c.globalAlpha = 0.55 + rng() * 0.4;
+      poly(c, [[0, -6], [4.6, 0], [0, 7.4], [-4.6, 0]], cols[i % 4]);
+      c.restore();
+    }
+    c.globalAlpha = 1;
+    // paper-lantern halos flickering softly
+    for (const [x, y, col] of [[250, 196, '#ffb84d'], [420, 206, '#ff8fa3']]) {
+      glow(c, x, y, 44 + Math.sin(t * 3.1 + x) * 5, col, 0.30);
+    }
+    // dusk swallows darting over the rooftops
+    for (let i = 0; i < 4; i++) {
+      const x = ((rng() * (W + 140) + t * (44 + i * 9)) % (W + 140)) - 70;
+      const y = 52 + rng() * 58 + Math.sin(t * 3.2 + i * 2.8) * 7;
+      bird(c, x, y, 0.5, t * 9 + i * 2.4, 'rgba(58,38,48,0.85)');
+    }
+  } else if (id === 'temple') {
+    // a fish school cruising the blue in a loose ribbon
+    for (let i = 0; i < 9; i++) {
+      const lane = i % 3;
+      const x = (((i * 67 + t * (21 + lane * 6)) % (W + 90)) - 45);
+      const y = 196 + lane * 30 + Math.sin(t * 1.9 + i * 1.8) * 6;
+      c.save(); c.translate(x, y);
+      c.fillStyle = 'rgba(16,74,110,0.66)';
+      c.beginPath(); c.ellipse(0, 0, 15, 6.4, 0, 0, TAU); c.fill();
+      const wag = Math.sin(t * 7 + i * 2.1) * 4;
+      poly(c, [[-14, 0], [-25, -7 + wag], [-25, 7 + wag]], 'rgba(16,74,110,0.66)');
+      c.restore();
+    }
+    // stray bubbles rising away from the counted column
+    for (let i = 0; i < 14; i++) {
+      const x = 30 + rng() * 300 + Math.sin(t * 1.8 + i * 2.3) * 4;
+      const y = H - ((rng() * H + t * (13 + rng() * 15)) % H);
+      c.strokeStyle = 'rgba(210,240,255,0.55)'; c.lineWidth = 1.6;
+      c.beginPath(); c.arc(x, y, 2.4 + rng() * 4, 0, TAU); c.stroke();
+      circle(c, x - 1.6, y - 1.6, 1.1, 'rgba(255,255,255,0.8)');
+    }
+    // caustic light dapples wandering the sand
+    for (let i = 0; i < 16; i++) {
+      const x = ((rng() * W + t * 8) % W), y = 486 + rng() * 46;
+      c.globalAlpha = 0.08 + 0.10 * (0.5 + 0.5 * Math.sin(t * 2.2 + i * 2.5));
+      c.fillStyle = '#dff6ff';
+      c.beginPath(); c.ellipse(x, y, 17 + rng() * 22, 3.6, 0, 0, TAU); c.fill();
+    }
+    c.globalAlpha = 1;
+  } else if (id === 'carnival') {
+    // string-light halos breathing along tent and carousel eaves
+    const cols = ['#ffd166', '#ff8fa3', '#8be0d4', '#ffb84d'];
+    for (let i = 0; i < 9; i++) {
+      const x = 52 + i * 28, pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + i * 0.9);
+      glow(c, x, 352, 13 + pulse * 9, cols[i % 4], 0.34 + pulse * 0.3);
+    }
+    for (let i = 0; i < 8; i++) {
+      const x = 224 + i * 28, pulse = 0.5 + 0.5 * Math.sin(t * 2.6 + i * 0.9 + 2.2);
+      glow(c, x, 408, 13 + pulse * 9, cols[(i + 1) % 4], 0.34 + pulse * 0.3);
+    }
+    // bunting flags fluttering in the top corners
+    for (const [x0, dir] of [[-6, 1], [W + 6, -1]]) {
+      for (let i = 0; i < 7; i++) {
+        const u = (i + 0.5) / 7;
+        const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * (x0 + dir * 92) + u * u * (x0 + dir * 178);
+        const y = (1 - u) * (1 - u) * 6 + 2 * (1 - u) * u * 44 + u * u * 10;
+        const sway = Math.sin(t * 3.4 + i * 1.3 + dir) * 2.6;
+        poly(c, [[x - 9, y], [x + 9, y], [x + sway, y + 17]], cols[i % 4]);
+      }
+    }
+    // midway sparkles rising from the crowd line
+    for (let i = 0; i < 18; i++) {
+      const x = rng() * W;
+      const y = 532 - ((rng() * 130 + t * (9 + rng() * 11)) % 130);
+      const tw = 0.5 + 0.5 * Math.sin(t * 3.8 + i * 2.7);
+      sparkle(c, x, y, 2.4 + tw * 3.6, 0.14 + tw * 0.5, cols[i % 4]);
+    }
+  }
+  c.restore();
+}
+
 export function drawScene(c, level, mutated, t) {
   c.save();
   c.beginPath(); c.rect(0, 0, W, H); c.clip();
   PAINTERS[level.id](c, mutated ? new Set(level.diffs.map((diff) => diff.id)) : EMPTY, t, level.seed);
   enrich(c, level.id, t, level.seed);
+  ambient(c, level.id, t, level.seed);
   foreground(c, level.id, t);
   c.restore();
 }
