@@ -7,7 +7,7 @@ export const SHOTS = {
   // Title over Lantern Harbor; the attract demo has found two, three remain.
   start: { level: 0, mode: 'title', found: 2, score: 300, combo: 0, time: 90, hints: 3 },
   // Mid-level Kyoto: three rings stamped, magnifier lens open, combo x4.
-  play: { level: 3, mode: 'play', found: 3, score: 2450, combo: 4, time: 96, hints: 2, lens: true },
+  play: { level: 3, mode: 'play', found: 4, score: 3100, combo: 4, time: 96, hints: 2, lens: true, freshLabel: true },
   // Alpine: the hint firefly is circling an unfound difference.
   hint: { level: 1, mode: 'play', found: 3, score: 1750, combo: 2, time: 78, hints: 2, hint: true },
   // Sunken Temple endgame: eight found, three hiding, 18 seconds, x5 combo,
