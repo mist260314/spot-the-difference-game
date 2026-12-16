@@ -89,6 +89,20 @@ that rises with your combo, a thud for a wrong click, a paper whoosh
 between scenes. The title screen is an attract mode — the harbor demo
 finds its own differences behind the title until you click.
 
+**Every scene breathes, identically.** A synchronised ambient layer
+animates all six dioramas: a gull flock crosses the harbor dusk over
+twinkling water glints, alpine stars sparkle and a shooting star arcs
+every few seconds, desert birds circle a thermal while sand streaks
+skim the crests, maple leaves drift the whole Kyoto alley, a fish
+school ribbons through the temple blue, and the carnival string-light
+halos breathe while bunting flutters. The ambient pass is a pure
+function of scene, time and seed with no access to the mutation set,
+so both panels receive pixel-identical animation by construction — it
+can never fake a difference or hide one (a recording-context test in
+`tests.mjs` proves identical draw calls on both panels, and different
+ones a second later). Screenshot poses freeze time, so the hand-in
+shots are perfectly reproducible.
+
 ## Run it
 
 ```sh
