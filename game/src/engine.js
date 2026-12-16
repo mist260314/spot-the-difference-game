@@ -180,7 +180,10 @@ function finishLevel(g, cleared) {
     g.perfectBonus = g.wrong === 0 ? PERFECT_BONUS : 0;
     g.score += g.perfectBonus; g.levelScore += g.perfectBonus;
     const accuracy = g.clicks ? (g.clicks - g.wrong) / g.clicks : 1;
-    g.stars = 1 + (accuracy >= 0.8 ? 1 : 0) + (g.hintsUsedLevel === 0 ? 1 : 0);
+    g.stars = starsFor({
+      clicks: g.clicks, wrong: g.wrong, hintsUsed: g.hintsUsedLevel,
+      timeLeft: g.timeLeft, levelTime: lv.time,
+    });
     g.hints = Math.min(5, g.hints + 1);   // clearing earns a lantern back
     g.mode = g.level === LEVELS.length - 1 ? 'complete' : 'clear';
   } else {
@@ -199,6 +202,59 @@ export function nextLevel(g) {
 
 export function accuracy(g) {
   return g.clicks ? Math.round(((g.clicks - g.wrong) / g.clicks) * 100) : 100;
+}
+
+// Star rating for a cleared scene, 1–3: one for finishing, one for
+// careful looking (≥80% of clicks were real differences), and one for
+// doing it unaided and briskly (no hint spent, at least a fifth of the
+// clock still in hand). Time, errors and hints each move the needle, so
+// replaying a scene always has a concrete star left to chase.
+export const STAR_ACCURACY = 0.8;
+export const STAR_TIME_LEFT = 0.2;
+export function starsFor({ clicks, wrong, hintsUsed, timeLeft, levelTime }) {
+  const acc = clicks ? (clicks - wrong) / clicks : 1;
+  return 1
+    + (acc >= STAR_ACCURACY ? 1 : 0)
+    + (hintsUsed === 0 && levelTime > 0 && timeLeft >= levelTime * STAR_TIME_LEFT ? 1 : 0);
+}
+
+// Retention records: per-scene best stars and best level score, kept by
+// the renderer in localStorage. The merge/sanitise logic lives here, pure
+// and tested, so a corrupt or hand-edited save can never break the title
+// screen — unknown scenes, out-of-range stars and junk scores are dropped.
+export function sanitizeRecords(raw, levelIds) {
+  const out = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const id of levelIds) {
+    const r = raw[id];
+    if (!r || typeof r !== 'object') continue;
+    const stars = Math.max(0, Math.min(3, Math.floor(Number(r.stars) || 0)));
+    const best = Math.max(0, Math.floor(Number(r.best) || 0));
+    if (stars > 0 || best > 0) out[id] = { stars, best };
+  }
+  return out;
+}
+
+export function mergeRecord(records, levelId, stars, levelScore) {
+  const prev = records[levelId] ?? { stars: 0, best: 0 };
+  const next = {
+    stars: Math.max(prev.stars, Math.max(0, Math.min(3, stars))),
+    best: Math.max(prev.best, Math.max(0, Math.floor(levelScore))),
+  };
+  return {
+    records: { ...records, [levelId]: next },
+    prev,
+    isNewBest: next.best > prev.best,
+    starsImproved: next.stars > prev.stars,
+  };
+}
+
+export function totalStars(records, levelIds) {
+  return levelIds.reduce((sum, id) => sum + (records[id]?.stars ?? 0), 0);
+}
+
+export function clearedScenes(records, levelIds) {
+  return levelIds.filter((id) => (records[id]?.stars ?? 0) > 0).length;
 }
 
 // The story strip: found words in place, unfound words as blanks. This is
