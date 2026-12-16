@@ -85,6 +85,26 @@ export const LEVELS = [
       d('manta', 382, 88, 42, 'missing', 'manta', 'The manta ray vanished'),
     ],
   },
+  {
+    id: 'carnival', name: 'Midnight Carnival', sub: 'after closing', seed: 6606, time: 170,
+    seedLine: 'The carnival closed an hour ago. Nobody told the lights…',
+    story: 'The {moon} filled, a {balloon} slipped away, the {fireworks} never came, the {flag} turned home, one {gondola} changed coats, the great {star} died, {bulbs} vanished, the tent traded {stripes}, the booth sold {tickets} to nowhere, the {horse} blushed, the {candy} swirled, the clown {nose} grew, and {popcorn} appeared.',
+    diffs: [
+      d('moon', 56, 64, 34, 'shape', 'moon', 'The crescent moon filled in'),
+      d('balloon', 140, 112, 36, 'missing', 'balloon', 'A bunch of balloons vanished'),
+      d('fireworks', 540, 82, 40, 'missing', 'fireworks', 'The fireworks never came'),
+      d('tent-flag', 152, 198, 34, 'flipped', 'flag', 'The tent flag flipped'),
+      d('gondola', 430, 62, 36, 'color', 'gondola', 'The top gondola changed colour'),
+      d('wheel-star', 430, 192, 38, 'light', 'star', 'The wheel star went dark'),
+      d('string-bulbs', 282, 248, 38, 'count', 'bulbs', 'Bulbs went missing from the wire'),
+      d('tent-stripes', 150, 322, 44, 'pattern', 'stripes', 'The tent traded its stripes'),
+      d('ticket-sign', 522, 332, 40, 'letter', 'tickets', 'The ticket sign respelled itself'),
+      d('carousel-horse', 308, 438, 40, 'color', 'horse', 'The carousel horse blushed'),
+      d('cotton-candy', 84, 468, 36, 'color', 'candy', 'The cotton candy swirled'),
+      d('clown-nose', 190, 472, 32, 'resized', 'nose', 'The clown nose grew'),
+      d('popcorn-cart', 522, 468, 38, 'added', 'popcorn', 'A popcorn cart appeared'),
+    ],
+  },
 ];
 
 export const TOTAL_DIFFS = LEVELS.reduce((n, l) => n + l.diffs.length, 0);
