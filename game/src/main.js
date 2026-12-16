@@ -575,6 +575,20 @@ function drawTitle(t) {
   band.addColorStop(0.78, 'rgba(13,10,36,0.58)');
   band.addColorStop(1, 'rgba(13,10,36,0)');
   ctx.fillStyle = band; ctx.fillRect(24, 78, W - 48, 174);
+  // title fireflies: gold motes drifting up through the band, same
+  // deterministic paths every frame (frozen in screenshot poses)
+  for (let i = 0; i < 26; i++) {
+    const fx = 120 + ((i * 173.3 + Math.sin(t * 0.7 + i * 2.2) * 26) % 1040);
+    const fy = 246 - ((i * 61.7 + t * (7 + (i % 4) * 3)) % 168);
+    const tw = 0.5 + 0.5 * Math.sin(t * 2.8 + i * 2.6);
+    ctx.save();
+    ctx.globalAlpha = 0.16 + tw * 0.55;
+    const fg = ctx.createRadialGradient(fx, fy, 0, fx, fy, 9 + tw * 7);
+    fg.addColorStop(0, 'rgba(255,224,150,0.95)'); fg.addColorStop(1, 'rgba(255,224,150,0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath(); ctx.arc(fx, fy, 9 + tw * 7, 0, Math.PI * 2); ctx.fill();
+    ctx.restore();
+  }
   ctx.save();
   ctx.shadowColor = 'rgba(10,6,30,0.9)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 3;
   const tg = ctx.createLinearGradient(0, 96, 0, 160);
