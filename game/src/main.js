@@ -8,6 +8,7 @@ import { LEVELS, PANEL_W, PANEL_H } from './levels.js';
 import {
   newGame, startLevel, beginPlay, clickAt, useHint, tick,
   levelOf, remaining, storyParts, storyComplete, accuracy, nextLevel,
+  sanitizeRecords, mergeRecord, totalStars, clearedScenes,
 } from './engine.js';
 import { drawScene } from './scenes.js';
 import { shotFromQuery } from './shots.js';
@@ -39,6 +40,22 @@ function saveBest() {
     bestScore = g.score;
     try { localStorage.setItem('second-look-best', String(bestScore)); } catch { /* ignore */ }
   }
+}
+// Retention: per-scene stars + best level score survive between visits,
+// so the title screen always shows a star left to chase (18 in all).
+const LEVEL_IDS = LEVELS.map((lv) => lv.id);
+let records = {};
+try {
+  records = sanitizeRecords(JSON.parse(localStorage.getItem('second-look-records-v1') || '{}'), LEVEL_IDS);
+} catch { records = {}; }
+let lastRecord = null;   // merge result for the scene just cleared
+let endCardAt = -99;     // when the end card appeared, for the star pop
+function recordClear() {
+  const merged = mergeRecord(records, levelOf(g).id, g.stars, g.levelScore);
+  records = merged.records;
+  lastRecord = merged;
+  endCardAt = now();
+  try { localStorage.setItem('second-look-records-v1', JSON.stringify(records)); } catch { /* ignore */ }
 }
 let shake = 0;
 const startedAt = performance.now();
@@ -86,6 +103,7 @@ function startRun(level = 0) {
   announce(`${levelOf(g).name}. Find ${levelOf(g).diffs.length} differences.`);
 }
 function applyShot(s) {
+  if (s.records) records = sanitizeRecords(s.records, LEVEL_IDS);
   startLevel(g, s.level);
   g.mode = s.mode;
   g.score = s.score; g.combo = s.combo; g.comboTimer = s.combo ? 4 : 0;
@@ -142,6 +160,28 @@ function button(id, x, y, w, h, label, opts = {}) {
 function fmtTime(s) {
   s = Math.max(0, Math.ceil(s));
   return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+}
+// One rating star; filled gold with a glow, empty a dim outline ghost.
+function drawStar(cx, cy, r, filled, scale = 1, alpha = 1) {
+  ctx.save();
+  ctx.translate(cx, cy); ctx.rotate(-Math.PI / 2); ctx.scale(scale, scale);
+  ctx.globalAlpha = alpha;
+  ctx.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * Math.PI * 2, rad = k % 2 ? r * 0.45 : r;
+    k ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  ctx.closePath();
+  if (filled) {
+    ctx.shadowColor = 'rgba(255,209,102,0.9)'; ctx.shadowBlur = r * 0.7;
+    ctx.fillStyle = '#ffd166'; ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = '#b97e14'; ctx.lineWidth = 1.4; ctx.stroke();
+  } else {
+    ctx.fillStyle = 'rgba(160,148,220,0.22)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(180,168,240,0.55)'; ctx.lineWidth = 1.2; ctx.stroke();
+  }
+  ctx.restore();
 }
 
 /* ---------------- frame ---------------- */
@@ -608,15 +648,28 @@ function drawTitle(t) {
   ctx.shadowColor = 'rgba(255,180,60,0.65)'; ctx.shadowBlur = 22 + Math.sin(t * 3) * 7;
   button('start', 510, 452, 260, 54, '▶  START LOOKING', { primary: true, size: 20 });
   ctx.restore();
-  text('6 scenes · magnifier lens · hint firefly · combos & stars'
-    + (bestScore > 0 ? ` · best ${bestScore.toLocaleString()}` : ''),
-    640, 532, 15, '#cfc6f5', 'center', 700);
+  const starsTotal = totalStars(records, LEVEL_IDS);
+  const subLine = '6 scenes · magnifier lens · hint firefly · combos & stars'
+    + (starsTotal > 0 ? ` · ★ ${starsTotal} / ${LEVELS.length * 3}` : '')
+    + (bestScore > 0 ? ` · best ${bestScore.toLocaleString()}` : '');
+  ctx.font = '700 15px system-ui, sans-serif';
+  const subW = ctx.measureText(subLine).width + 36;
+  pill(640 - subW / 2, 516, subW, 28, 'rgba(16,12,42,0.78)');
+  text(subLine, 640, 531, 15, '#cfc6f5', 'center', 700);
   const dots = ['#e8765a', '#84ffbe', '#f2b04e', '#d94f3a', '#3ad6d0', '#ff8fa3'];
   LEVELS.forEach((lv, i) => {
     const cx = 640 + (i - 2.5) * 112;
-    button(`level-${i}`, cx - 50, 556, 100, 40, `${i + 1}. ${lv.name.split(' ')[0]}`, { size: 14 });
-    ctx.beginPath(); ctx.arc(cx - 40, 568, 4.6, 0, Math.PI * 2);
+    const rec = records[lv.id];
+    button(`level-${i}`, cx - 50, 546, 100, 54, '', { size: 14 });
+    ctx.beginPath(); ctx.arc(cx - 38, 560, 4.6, 0, Math.PI * 2);
     ctx.fillStyle = dots[i]; ctx.fill();
+    text(`${i + 1}. ${lv.name.split(' ')[0]}`, cx + 4, 561, 14, '#efeaff', 'center', 800);
+    // earned stars + best score ride on the button: the chase, in frame
+    for (let s = 0; s < 3; s++) {
+      drawStar(cx - 30 + s * 17, 582, 7.5, !!rec && s < rec.stars);
+    }
+    text(rec ? rec.best.toLocaleString() : '—', cx + 33, 583, 11.5,
+      rec ? '#ffd166' : 'rgba(180,168,240,0.6)', 'center', 800);
   });
 }
 
@@ -635,35 +688,41 @@ function drawIntro(t) {
 function drawEndCard(t) {
   const lv = levelOf(g);
   ctx.fillStyle = 'rgba(10,8,30,0.45)'; ctx.fillRect(0, PANEL_Y, W, PANEL_H);
-  rr(330, 196, 620, 372, 24); ctx.fillStyle = 'rgba(16,12,42,0.96)'; ctx.fill();
-  rr(330, 196, 620, 372, 24); ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 2.6; ctx.stroke();
+  rr(330, 190, 620, 404, 24); ctx.fillStyle = 'rgba(16,12,42,0.96)'; ctx.fill();
+  rr(330, 190, 620, 404, 24); ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 2.6; ctx.stroke();
   if (g.mode === 'complete') {
-    text('EVERY STORY TOLD', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
-    text(`You found all ${g.totalFound} differences across six scenes.`, 640, 292, 18, '#efeaff', 'center', 600);
+    text('EVERY STORY TOLD', 640, 244, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
+    text(`You found all ${g.totalFound} differences across six scenes.`, 640, 282, 18, '#efeaff', 'center', 600);
   } else if (g.mode === 'clear') {
-    text('SCENE COMPLETE', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
-    for (let i = 0; i < 3; i++) {
-      const cx = 640 + (i - 1) * 62;
-      ctx.save(); ctx.translate(cx, 302); ctx.rotate(-Math.PI / 2);
-      ctx.beginPath();
-      for (let k = 0; k < 10; k++) {
-        const a = (k / 10) * Math.PI * 2, rad = k % 2 ? 11 : 25;
-        k ? ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
-      }
-      ctx.closePath();
-      ctx.fillStyle = i < g.stars ? '#ffd166' : 'rgba(160,148,220,0.3)'; ctx.fill();
-      ctx.restore();
-    }
+    text('SCENE COMPLETE', 640, 244, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
   } else {
     text('TIME UP', 640, 248, 40, '#ff9d8a', 'center', 900, 'Georgia, serif');
     text(`${remaining(g)} difference${remaining(g) === 1 ? '' : 's'} still hiding in ${lv.name}.`, 640, 292, 18, '#efeaff', 'center', 600);
+  }
+  if (g.mode === 'clear' || g.mode === 'complete') {
+    // stars stamp in one by one, each with an overshoot pop
+    const age = Math.max(0, t - endCardAt);
+    for (let i = 0; i < 3; i++) {
+      const local = age - 0.25 - i * 0.32;
+      const u = reducedMotion ? 1 : Math.max(0, Math.min(1, local / 0.34));
+      const pop = u <= 0 ? 0.2 : 1 + Math.sin(u * Math.PI) * 0.55 * (1 - u * 0.4);
+      drawStar(640 + (i - 1) * 62, g.mode === 'complete' ? 322 : 302, 25,
+        i < g.stars, pop, u <= 0 ? 0.25 : 1);
+    }
+    if (lastRecord?.isNewBest && age > 1.15) {
+      const pulse = 1 + Math.sin(t * 6) * 0.05;
+      ctx.save(); ctx.translate(640, g.mode === 'complete' ? 356 : 336); ctx.scale(pulse, pulse);
+      pill(-86, -15, 172, 30, '#ffd166', '#fff3d9');
+      text('★ NEW BEST ★', 0, 1, 15, '#3a2a08', 'center', 900);
+      ctx.restore();
+    }
   }
   // completed / partial story, wrapped
   ctx.font = 'italic 600 18px Georgia, serif';
   const story = g.mode === 'timeup' ? null : storyComplete(g);
   if (story) {
     const words = story.split(' ');
-    let line = '', ly = 348;
+    let line = '', ly = g.mode === 'complete' ? 392 : 368;
     for (const w of words) {
       if (ctx.measureText(`${line} ${w}`).width > 540) {
         text(line, 640, ly, 18, '#cfc6f5', 'center', 600, 'Georgia, serif'); ly += 25; line = w;
@@ -672,17 +731,25 @@ function drawEndCard(t) {
     text(line, 640, ly, 18, '#cfc6f5', 'center', 600, 'Georgia, serif');
   }
   text(`Score ${g.score.toLocaleString()}   ·   Accuracy ${accuracy(g)}%${g.bonus ? `   ·   Time bonus +${g.bonus}` : ''}${g.perfectBonus ? `   ·   PERFECT +${g.perfectBonus}` : ''}`,
-    640, 452, 17, '#ffd166', 'center', 800);
-  if (g.mode === 'clear') button('next', 500, 482, 280, 54, `NEXT: ${LEVELS[g.level + 1].name.toUpperCase()} ▶`, { primary: true, size: 17 });
-  else if (g.mode === 'timeup') button('retry', 500, 482, 280, 54, '↻  TRY AGAIN', { primary: true, size: 19 });
-  else button('again', 500, 482, 280, 54, '↻  PLAY AGAIN', { primary: true, size: 19 });
-  button('menu', 806, 482, 110, 54, 'MENU', { size: 15 });
+    640, 462, 17, '#ffd166', 'center', 800);
+  if (g.mode === 'clear' || g.mode === 'complete') {
+    const rec = records[lv.id];
+    const total = totalStars(records, LEVEL_IDS);
+    text(g.mode === 'complete'
+      ? `★ ${total} / ${LEVELS.length * 3} stars · ${clearedScenes(records, LEVEL_IDS)} of ${LEVELS.length} scenes cleared · scene best ${rec ? rec.best.toLocaleString() : g.levelScore.toLocaleString()}`
+      : `Scene best ${rec ? rec.best.toLocaleString() : g.levelScore.toLocaleString()}   ·   ★ ${total} / ${LEVELS.length * 3} stars in all`,
+      640, 488, 15, '#b8aee0', 'center', 700);
+  }
+  if (g.mode === 'clear') button('next', 500, 510, 280, 54, `NEXT: ${LEVELS[g.level + 1].name.toUpperCase()} ▶`, { primary: true, size: 17 });
+  else if (g.mode === 'timeup') button('retry', 500, 510, 280, 54, '↻  TRY AGAIN', { primary: true, size: 19 });
+  else button('again', 500, 510, 280, 54, '↻  PLAY AGAIN', { primary: true, size: 19 });
+  button('menu', 806, 510, 110, 54, 'MENU', { size: 15 });
 }
 
 function drawHelp() {
-  rr(290, 150, 700, 470, 24); ctx.fillStyle = 'rgba(16,12,42,0.97)'; ctx.fill();
-  rr(290, 150, 700, 470, 24); ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 2.4; ctx.stroke();
-  text('HOW TO PLAY', 640, 196, 34, '#ffe9a8', 'center', 900, 'Georgia, serif');
+  rr(290, 112, 700, 520, 24); ctx.fillStyle = 'rgba(16,12,42,0.97)'; ctx.fill();
+  rr(290, 112, 700, 520, 24); ctx.strokeStyle = 'rgba(255,209,102,0.85)'; ctx.lineWidth = 2.4; ctx.stroke();
+  text('HOW TO PLAY', 640, 156, 34, '#ffe9a8', 'center', 900, 'Georgia, serif');
   const lines = [
     'The right picture has quietly changed. Click each difference',
     'in EITHER picture — a gold ring stamps both, and a word of',
@@ -692,6 +759,8 @@ function drawHelp() {
     'Find differences quickly to build a combo up to x5.',
     'Last 3 differences: each find refunds +5 seconds.',
     'Clear a scene with no wrong clicks for a +250 perfect bonus.',
+    'Stars: finish / ≥80% accuracy / no hint + a fifth of the clock left.',
+    'Best stars and score per scene are saved — chase all 18 stars.',
     'Press Z (or hold the right mouse button) for the magnifier lens:',
     'it shows the same spot in both pictures, zoomed, side by side —',
     'and you can click a difference right inside the lens.',
@@ -700,8 +769,8 @@ function drawHelp() {
     'Keyboard: arrow keys move the reticle, Enter clicks,',
     'Tab switches picture, M mutes.',
   ];
-  lines.forEach((line, i) => text(line, 640, 232 + i * 25, 17.5, '#efeaff', 'center', 600));
-  button('close-help', 540, 548, 200, 50, 'GOT IT', { primary: true, size: 18 });
+  lines.forEach((line, i) => text(line, 640, 196 + i * 23, 17, '#efeaff', 'center', 600));
+  button('close-help', 540, 578, 200, 44, 'GOT IT', { primary: true, size: 18 });
 }
 
 /* ---------------- input ---------------- */
@@ -731,7 +800,10 @@ function doClick(x, y) {
     if (ev.combo >= 3) comboBanner = { combo: ev.combo, at: t };
     audio.sfxFound(ev.combo);
     announce(`Found: ${ev.diff.label}. ${remaining(g)} left.`);
-    if (g.mode === 'clear' || g.mode === 'complete') { audio.sfxClear(); saveBest(); }
+    if (g.mode === 'clear' || g.mode === 'complete') {
+      audio.sfxClear(); saveBest(); recordClear();
+      announce(`Scene complete. ${g.stars} of 3 stars.${lastRecord?.isNewBest ? ' New best score.' : ''}`);
+    }
   } else if (ev.type === 'wrong') {
     effects.push({ kind: 'x', panel: hit.panel, x: hit.x, y: hit.y, at: t });
     shake = 1;
