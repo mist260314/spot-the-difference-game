@@ -10,7 +10,9 @@
 // an alpine observatory, a desert caravan, a Kyoto alley, a sunken temple.
 // Click each difference in either picture: a gold ring stamps both, and a
 // word of the story sentence below is revealed, because every difference
-// is a clue reality rewrote. A magnifier lens shows the same spot in both
+// is a clue reality rewrote — the revealed word visibly flies from the
+// stamped ring down into the story bar, shockwaves and star sparks burst
+// on both panels, and combo streaks earn a banner. A magnifier lens shows
 // pictures zoomed side by side; a hint firefly circles what still hides.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
@@ -50,6 +52,19 @@ const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }
   .flatMap((entry) => entry.isDirectory()
     ? walk(join(dir, entry.name))
     : [join(dir, entry.name)]);
+// Every level's story placeholders must be exactly its differences' words,
+// in order — the word-fly animation and the capsule bar both trust this.
+{
+  const levelsText = readFileSync(join(here, 'game', 'src', 'levels.js'), 'utf8');
+  const stories = [...levelsText.matchAll(/story: '([^']+)'/g)].map((m) => m[1]);
+  const diffWords = [...levelsText.matchAll(/d\('[^']+', \d+, \d+, \d+, '[^']+', '([^']+)'/g)].map((m) => m[1]);
+  const slots = stories.flatMap((st) => [...st.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]));
+  if (stories.length !== 5) problems.push(`levels.js holds ${stories.length} stories, needs 5`);
+  if (slots.join(',') !== diffWords.join(',')) {
+    problems.push('story placeholders do not match difference words in order');
+  }
+}
+
 const gameDir = join(here, 'game');
 for (const file of walk(gameDir)) {
   if (!/\.(html|js|mjs|css)$/.test(file)) continue;
