@@ -8,6 +8,9 @@ export const WRONG_TIME = 3;        // seconds a wrong click costs
 export const WRONG_SCORE = 50;
 export const BASE_SCORE = 100;
 export const TIME_BONUS = 10;       // per second left on a clear
+export const FINAL_CLUES = 3;       // endgame: this many left or fewer…
+export const FINAL_REFUND = 5;      // …and each find refunds seconds
+export const PERFECT_BONUS = 250;   // clear with zero wrong clicks
 
 export function newGame() {
   return {
@@ -48,7 +51,7 @@ export function startLevel(g, index) {
   g.combo = 0; g.comboTimer = 0;
   g.clicks = 0; g.wrong = 0; g.hintsUsedLevel = 0;
   g.hintTarget = null; g.hintTimer = 0;
-  g.levelScore = 0; g.stars = 0;
+  g.levelScore = 0; g.stars = 0; g.perfectBonus = 0;
   g.lastEvent = { type: 'intro', level: g.level };
   return g;
 }
@@ -79,8 +82,14 @@ export function clickAt(g, panel, x, y) {
     g.comboTimer = COMBO_WINDOW;
     const gained = BASE_SCORE * g.combo;
     g.score += gained; g.levelScore += gained;
+    // Endgame escalation: once only the final clues remain, every find
+    // claws time back — the last differences are the smallest, so the
+    // clock stops being the enemy and the hunt itself pays for time.
+    const leftAfter = lv.diffs.length - g.found.size;
+    const timeRefund = leftAfter > 0 && leftAfter <= FINAL_CLUES ? FINAL_REFUND : 0;
+    if (timeRefund) g.timeLeft += timeRefund;
     if (g.hintTarget === best.id) { g.hintTarget = null; g.hintTimer = 0; }
-    const ev = { type: 'found', diff: best, panel, x: best.x, y: best.y, gained, combo: g.combo };
+    const ev = { type: 'found', diff: best, panel, x: best.x, y: best.y, gained, combo: g.combo, timeRefund };
     g.lastEvent = ev;
     if (g.found.size === lv.diffs.length) finishLevel(g, true);
     return ev;
@@ -166,6 +175,10 @@ function finishLevel(g, cleared) {
     const bonus = Math.ceil(g.timeLeft) * TIME_BONUS;
     g.score += bonus; g.levelScore += bonus;
     g.bonus = bonus;
+    // A flawless scene — not one wrong click — pays a perfect bonus on
+    // top of the time bonus, so careful looking beats frantic clicking.
+    g.perfectBonus = g.wrong === 0 ? PERFECT_BONUS : 0;
+    g.score += g.perfectBonus; g.levelScore += g.perfectBonus;
     const accuracy = g.clicks ? (g.clicks - g.wrong) / g.clicks : 1;
     g.stars = 1 + (accuracy >= 0.8 ? 1 : 0) + (g.hintsUsedLevel === 0 ? 1 : 0);
     g.hints = Math.min(5, g.hints + 1);   // clearing earns a lantern back
