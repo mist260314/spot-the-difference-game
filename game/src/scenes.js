@@ -968,7 +968,355 @@ function temple(c, mut, t, seed) {
   vignette(c);
 }
 
-const PAINTERS = { harbor, alpine, desert, kyoto, temple };
+/* ---------------- 6 · Midnight Carnival ----------------
+   The finale: every kind of change at once, smallest clues, longest
+   clock. The wheel barely sways so the top gondola stays where its hit
+   circle says it is; everything animated is identical on both panels. */
+function carnival(c, mut, t, seed) {
+  c.fillStyle = grad(c, 0, 0, 0, H, [[0, '#120e33'], [0.45, '#33195c'], [0.72, '#6e2a63'], [0.8, '#a03a5e']]);
+  c.fillRect(0, 0, W, 432);
+  stars(c, seed, 90, 300, 0.85);
+  // moon (crescent fills in — shape difference)
+  glow(c, 56, 64, 52, '#ffe9b0', 0.5);
+  circle(c, 56, 64, 25, '#fdf3d0');
+  if (!mut.has('moon')) circle(c, 69, 56, 21, '#1a1440');
+  else { c.fillStyle = 'rgba(214,192,150,0.7)'; circle(c, 47, 58, 5, 'rgba(214,192,150,0.7)'); circle(c, 62, 74, 4, 'rgba(214,192,150,0.7)'); circle(c, 58, 50, 3, 'rgba(214,192,150,0.7)'); }
+  // fireworks (missing in panel B)
+  if (!mut.has('fireworks')) {
+    for (const [fx, fy, fr, col, ph] of [[540, 82, 46, '#ffd166', 0], [478, 128, 26, '#ff8fa3', 2.1]]) {
+      const tw = 0.75 + 0.25 * Math.sin(t * 2.4 + ph);
+      glow(c, fx, fy, fr * 1.15, col, 0.4 * tw);
+      c.strokeStyle = col; c.lineWidth = 2.4; c.lineCap = 'round';
+      for (let i = 0; i < 12; i++) {
+        const a = (i / 12) * TAU + ph, r0 = fr * 0.34, r1 = fr * (0.82 + 0.18 * Math.sin(t * 3 + i));
+        c.globalAlpha = tw;
+        c.beginPath();
+        c.moveTo(fx + Math.cos(a) * r0, fy + Math.sin(a) * r0);
+        c.lineTo(fx + Math.cos(a) * r1, fy + Math.sin(a) * r1);
+        c.stroke();
+        circle(c, fx + Math.cos(a) * r1, fy + Math.sin(a) * r1, 2.6, '#ffffff');
+      }
+      c.globalAlpha = 1;
+      circle(c, fx, fy, 4, '#ffffff');
+    }
+  }
+  // balloon bunch (missing in panel B)
+  if (!mut.has('balloon')) {
+    const sway = Math.sin(t * 1.5) * 4;
+    c.strokeStyle = 'rgba(240,230,255,0.75)'; c.lineWidth = 1.4;
+    for (const [bx, by] of [[122, 96], [146, 84], [158, 110]]) {
+      c.beginPath(); c.moveTo(140, 168);
+      c.quadraticCurveTo((140 + bx + sway) / 2, 140, bx + sway, by + 24); c.stroke();
+    }
+    for (const [bx, by, col] of [[122, 96, '#e8506b'], [146, 84, '#ffd166'], [158, 110, '#3ad6d0']]) {
+      glow(c, bx + sway, by, 30, col, 0.35);
+      c.beginPath(); c.ellipse(bx + sway, by, 17, 21, 0, 0, TAU); c.fillStyle = col; c.fill();
+      c.beginPath(); c.ellipse(bx + sway - 6, by - 8, 5.5, 8, -0.5, 0, TAU);
+      c.fillStyle = 'rgba(255,255,255,0.55)'; c.fill();
+      poly(c, [[bx + sway - 3.4, by + 21], [bx + sway + 3.4, by + 21], [bx + sway, by + 27]], col);
+    }
+  }
+  // distant fairground silhouettes
+  poly(c, [[0, 432], [0, 398], [70, 384], [150, 404], [260, 392], [380, 408], [500, 396], [604, 410], [604, 432]], '#2a1850');
+  const srng = makeRng(seed + 5);
+  for (let i = 0; i < 34; i++) {
+    const x = srng() * W, y = 396 + srng() * 30;
+    c.globalAlpha = 0.5 + srng() * 0.5;
+    circle(c, x, y, 1.9, ['#ffd166', '#ff8fa3', '#8be0d4'][i % 3]);
+  }
+  c.globalAlpha = 1;
+  // ground: plum midway with a pale path and confetti
+  c.fillStyle = grad(c, 0, 432, 0, H, [[0, '#4a2358'], [1, '#241238']]);
+  c.fillRect(0, 432, W, H - 432);
+  poly(c, [[210, 432], [400, 432], [470, 540], [140, 540]], 'rgba(244,222,190,0.16)');
+  const crng = makeRng(seed + 9);
+  for (let i = 0; i < 60; i++) {
+    c.globalAlpha = 0.35 + crng() * 0.5;
+    c.fillStyle = ['#ffd166', '#ff8fa3', '#8be0d4', '#f4ead8'][i % 4];
+    c.fillRect(crng() * W, 440 + crng() * 94, 4.6, 2.2);
+  }
+  c.globalAlpha = 1;
+  // ferris wheel (top gondola colour + hub star light are differences)
+  const wx = 430, wy = 192, wr = 128, swayA = Math.sin(t * 0.35) * 0.022;
+  c.strokeStyle = '#1d1238'; c.lineWidth = 9; c.lineCap = 'round';
+  c.beginPath(); c.moveTo(wx - 66, 448); c.lineTo(wx, wy); c.lineTo(wx + 66, 448); c.stroke();
+  c.strokeStyle = '#3a2566'; c.lineWidth = 4;
+  c.beginPath(); c.moveTo(wx - 44, 382); c.lineTo(wx + 44, 382); c.stroke();
+  c.save(); c.translate(wx, wy); c.rotate(swayA);
+  for (const rr2 of [wr, wr - 15]) {
+    c.beginPath(); c.arc(0, 0, rr2, 0, TAU);
+    c.strokeStyle = '#8a6fd6'; c.lineWidth = 3.4; c.stroke();
+  }
+  const gondCols = ['#e8506b', '#ffd166', '#3ad6d0', '#ff8fa3', '#8be0d4', '#f2b04e', '#b18cff', '#7ee08a'];
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * TAU - Math.PI / 2;
+    const gx = Math.cos(a) * wr, gy = Math.sin(a) * wr;
+    c.strokeStyle = 'rgba(180,160,240,0.8)'; c.lineWidth = 2.6;
+    c.beginPath(); c.moveTo(0, 0); c.lineTo(gx, gy); c.stroke();
+    // rim bulbs between gondolas
+    const ba = a + TAU / 16;
+    glow(c, Math.cos(ba) * wr, Math.sin(ba) * wr, 11, '#ffd166', 0.5);
+    circle(c, Math.cos(ba) * wr, Math.sin(ba) * wr, 3.2, '#ffe9a8');
+    const top = i === 0;
+    const col = top && mut.has('gondola') ? '#1fa8a0' : gondCols[i];
+    c.strokeStyle = '#1d1238'; c.lineWidth = 2.6;
+    c.beginPath(); c.moveTo(gx, gy); c.lineTo(gx, gy + 9); c.stroke();
+    if (top) glow(c, gx, gy + 22, 34, col, 0.45);
+    rr(c, gx - 17, gy + 9, 34, 25, 7); c.fillStyle = col; c.fill();
+    c.strokeStyle = 'rgba(20,12,40,0.65)'; c.lineWidth = 2; c.stroke();
+    if (top && mut.has('gondola')) { // stripes too: readable without colour vision
+      c.save(); rr(c, gx - 17, gy + 9, 34, 25, 7); c.clip();
+      c.fillStyle = 'rgba(255,255,255,0.88)';
+      for (let sx = gx - 14; sx < gx + 17; sx += 11) c.fillRect(sx, gy + 9, 5.4, 25);
+      c.restore();
+    }
+    rr(c, gx - 11, gy + 14, 22, 10, 3); c.fillStyle = 'rgba(255,244,214,0.92)'; c.fill();
+    poly(c, [[gx - 19, gy + 10], [gx + 19, gy + 10], [gx, gy - 2]], '#2c1c52');
+  }
+  // hub star (light difference)
+  const starLit = !mut.has('wheel-star');
+  if (starLit) glow(c, 0, 0, 58, '#ffd166', 0.8);
+  c.beginPath();
+  for (let k = 0; k < 10; k++) {
+    const a = (k / 10) * TAU - Math.PI / 2, rad = k % 2 ? 11 : 25;
+    k ? c.lineTo(Math.cos(a) * rad, Math.sin(a) * rad) : c.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+  }
+  c.closePath();
+  c.fillStyle = starLit ? '#ffd166' : '#4c4358'; c.fill();
+  c.strokeStyle = '#2c1c52'; c.lineWidth = 2.4; c.stroke();
+  circle(c, 0, 0, 6, starLit ? '#fff3d0' : '#332a44');
+  c.restore();
+  // big-top tent (roof stripes + flag direction are differences)
+  const tx = 150;
+  c.fillStyle = '#5e2a4e'; c.fillRect(tx - 108, 338, 216, 104);
+  for (let i = 0; i < 9; i++) {
+    c.fillStyle = i % 2 ? '#f4ead8' : '#c94f6b';
+    c.fillRect(tx - 108 + i * 24, 338, 24, 104);
+  }
+  c.fillStyle = 'rgba(30,16,50,0.35)'; c.fillRect(tx - 108, 414, 216, 28);
+  // entrance arch with warm light
+  glow(c, tx, 404, 56, '#ffb84d', 0.55);
+  c.beginPath(); c.moveTo(tx - 34, 442); c.lineTo(tx - 34, 386);
+  c.quadraticCurveTo(tx, 352, tx + 34, 386); c.lineTo(tx + 34, 442); c.closePath();
+  c.fillStyle = '#2a1430'; c.fill();
+  c.beginPath(); c.moveTo(tx - 24, 442); c.lineTo(tx - 24, 392);
+  c.quadraticCurveTo(tx, 364, tx + 24, 392); c.lineTo(tx + 24, 442); c.closePath();
+  c.fillStyle = '#ffcf8a'; c.fill();
+  // roof: striped cone (pattern difference swaps palette + adds dots)
+  const roofAlt = mut.has('tent-stripes');
+  c.save();
+  c.beginPath(); c.moveTo(tx - 126, 342); c.lineTo(tx + 126, 342); c.lineTo(tx, 232); c.closePath(); c.clip();
+  for (let i = 0; i < 10; i++) {
+    c.fillStyle = i % 2 ? '#f4ead8' : (roofAlt ? '#1fa8a0' : '#d94f5c');
+    poly(c, [[tx - 126 + i * 25.2, 342], [tx - 126 + (i + 1) * 25.2, 342], [tx, 232]], c.fillStyle);
+  }
+  if (roofAlt) {
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let i = 0; i < 16; i++) circle(c, tx - 96 + (i % 8) * 27, 300 + Math.floor(i / 8) * 26, 4.6, 'rgba(255,255,255,0.9)');
+  }
+  c.restore();
+  c.strokeStyle = 'rgba(24,12,44,0.6)'; c.lineWidth = 2.4;
+  c.beginPath(); c.moveTo(tx - 126, 342); c.lineTo(tx, 232); c.lineTo(tx + 126, 342); c.stroke();
+  // scalloped eave + eave bulbs
+  for (let i = 0; i < 9; i++) {
+    const ex = tx - 112 + i * 28;
+    c.beginPath(); c.arc(ex + 14, 342, 14, 0, Math.PI); c.fillStyle = i % 2 ? '#f4ead8' : '#d94f5c'; c.fill();
+    glow(c, ex + 14, 352, 10, '#ffd166', 0.5);
+    circle(c, ex + 14, 352, 3, '#ffe9a8');
+  }
+  // flag (direction difference)
+  c.strokeStyle = '#1d1238'; c.lineWidth = 3.4;
+  c.beginPath(); c.moveTo(tx, 234); c.lineTo(tx, 178); c.stroke();
+  const flip = mut.has('tent-flag') ? -1 : 1;
+  const wave = Math.sin(t * 4.4) * 3.4;
+  poly(c, [[tx, 180], [tx + flip * 42, 189 + wave], [tx, 202]], '#ffd166');
+  circle(c, tx, 176, 4.4, '#ff8fa3');
+  // string lights tent -> wheel support (bulb count is a difference)
+  {
+    const x0 = 252, y0 = 300, x1 = 352, y1 = 252, sag = 42;
+    c.strokeStyle = 'rgba(16,10,34,0.85)'; c.lineWidth = 1.8;
+    c.beginPath(); c.moveTo(x0, y0);
+    c.quadraticCurveTo((x0 + x1) / 2, Math.max(y0, y1) + sag, x1, y1); c.stroke();
+    const n = mut.has('string-bulbs') ? 5 : 9;
+    const cols = ['#ffd166', '#ff8fa3', '#8be0d4', '#ffb84d'];
+    for (let i = 1; i < n; i++) {
+      const u = i / n;
+      const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * (x0 + x1) / 2 + u * u * x1;
+      const y = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (Math.max(y0, y1) + sag) + u * u * y1;
+      glow(c, x, y + 6, 14, cols[i % 4], 0.55);
+      circle(c, x, y + 6, 4.2, cols[i % 4]);
+    }
+    c.strokeStyle = '#1d1238'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(x0, y0); c.lineTo(x0, 448); c.stroke();
+  }
+  // ticket booth (sign lettering is a difference)
+  {
+    const bx = 522;
+    c.fillStyle = '#6e2a4e'; c.fillRect(bx - 52, 356, 104, 92);
+    c.fillStyle = '#8a3a5e'; c.fillRect(bx - 52, 356, 104, 14);
+    poly(c, [[bx - 62, 358], [bx + 62, 358], [bx + 40, 322], [bx - 40, 322]], '#3a2566');
+    for (let i = 0; i < 5; i++) circle(c, bx - 44 + i * 22, 352, 3.4, '#ffe9a8');
+    glow(c, bx, 332, 44, '#ffb84d', 0.5);
+    rr(c, bx - 46, 318, 92, 30, 6); c.fillStyle = '#fdf3d0'; c.fill();
+    c.strokeStyle = '#a03a5e'; c.lineWidth = 2.4; c.stroke();
+    c.fillStyle = '#a03a5e'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 17px Georgia, serif';
+    c.fillText(mut.has('ticket-sign') ? 'TICKETZ' : 'TICKETS', bx, 334);
+    rr(c, bx - 34, 380, 68, 42, 5); c.fillStyle = '#ffcf8a'; c.fill();
+    c.strokeStyle = '#4a1e3a'; c.lineWidth = 3; c.stroke();
+    c.beginPath(); c.moveTo(bx, 380); c.lineTo(bx, 422); c.stroke();
+    c.fillStyle = '#4a1e3a'; c.fillRect(bx - 44, 428, 88, 9);
+  }
+  // carousel (hero horse colour is a difference)
+  {
+    const cx = 308;
+    c.fillStyle = '#3a2566';
+    c.beginPath(); c.ellipse(cx, 492, 104, 17, 0, 0, TAU); c.fill();
+    c.fillStyle = '#54347e';
+    c.beginPath(); c.ellipse(cx, 486, 104, 16, 0, 0, TAU); c.fill();
+    for (let i = 0; i < 10; i++) circle(c, cx - 92 + i * 20.4, 492, 3, '#ffd166');
+    // roof cone
+    c.save();
+    c.beginPath(); c.moveTo(cx - 112, 398); c.lineTo(cx + 112, 398); c.lineTo(cx, 336); c.closePath(); c.clip();
+    for (let i = 0; i < 10; i++) {
+      c.fillStyle = i % 2 ? '#f4ead8' : '#7a4a9e';
+      poly(c, [[cx - 112 + i * 22.4, 398], [cx - 112 + (i + 1) * 22.4, 398], [cx, 336]], c.fillStyle);
+    }
+    c.restore();
+    for (let i = 0; i < 8; i++) {
+      const ex = cx - 98 + i * 28;
+      c.beginPath(); c.arc(ex + 14, 398, 14, 0, Math.PI);
+      c.fillStyle = i % 2 ? '#f4ead8' : '#7a4a9e'; c.fill();
+      glow(c, ex + 14, 408, 10, '#ff8fa3', 0.5);
+      circle(c, ex + 14, 408, 3, '#ffd6e0');
+    }
+    c.strokeStyle = '#1d1238'; c.lineWidth = 3;
+    c.beginPath(); c.moveTo(cx, 338); c.lineTo(cx, 314); c.stroke();
+    poly(c, [[cx, 314], [cx + 30, 320 + Math.sin(t * 4) * 2.4], [cx, 328]], '#3ad6d0');
+    // centre column with mirrors
+    c.fillStyle = '#54347e'; c.fillRect(cx - 17, 398, 34, 88);
+    for (let i = 0; i < 3; i++) {
+      rr(c, cx - 11, 406 + i * 27, 22, 20, 4);
+      c.fillStyle = i % 2 ? '#bfe6ff' : '#ffd6e0'; c.fill();
+    }
+    const horse = (hx, hy, s, col, dots) => {
+      c.save(); c.translate(hx, hy + Math.sin(t * 2.2 + hx) * 3); c.scale(s, s);
+      c.strokeStyle = '#c9a84c'; c.lineWidth = 3.4;
+      c.beginPath(); c.moveTo(0, -52); c.lineTo(0, 34); c.stroke();
+      c.fillStyle = col;
+      c.beginPath(); c.ellipse(0, 0, 30, 14, 0, 0, TAU); c.fill();           // body
+      poly(c, [[20, -8], [38, -30], [46, -22], [30, 2]], col);               // neck+head
+      poly(c, [[36, -31], [40, -40], [44, -30]], col);                        // ear
+      c.strokeStyle = col; c.lineWidth = 6.4; c.lineCap = 'round';
+      c.beginPath(); c.moveTo(18, 10); c.lineTo(30, 26); c.stroke();          // front leg fwd
+      c.beginPath(); c.moveTo(12, 12); c.lineTo(6, 30); c.stroke();
+      c.beginPath(); c.moveTo(-20, 10); c.lineTo(-34, 24); c.stroke();        // back leg back
+      c.beginPath(); c.moveTo(-14, 12); c.lineTo(-8, 30); c.stroke();
+      c.strokeStyle = '#a03a5e'; c.lineWidth = 5;
+      c.beginPath(); c.moveTo(-29, -6); c.quadraticCurveTo(-42, 4, -38, 20); c.stroke(); // tail
+      c.beginPath(); c.moveTo(24, -24); c.quadraticCurveTo(14, -16, 16, -4); c.stroke(); // mane
+      rr(c, -13, -17, 26, 15, 4); c.fillStyle = '#a03a5e'; c.fill();          // saddle
+      c.fillStyle = '#ffd166'; c.fillRect(-13, -5, 26, 4);
+      circle(c, 41, -25, 2.6, '#241238');                                     // eye
+      if (dots) for (const [dx, dy] of [[-18, -4], [-6, 6], [14, 4], [22, -2]]) circle(c, dx, dy, 4.4, '#ffffff');
+      c.restore();
+    };
+    horse(cx - 76, 452, 0.78, '#b18cff', false);
+    horse(cx + 78, 452, 0.78, '#8be0d4', false);
+    horse(cx, 440, 1, mut.has('carousel-horse') ? '#ff8fa3' : '#fdf6ec', mut.has('carousel-horse'));
+  }
+  // cotton-candy stall (candy colour + swirl is a difference)
+  {
+    const sx = 84;
+    c.fillStyle = '#54347e'; c.fillRect(sx - 46, 486, 92, 44);
+    c.fillStyle = '#ffd166'; c.fillRect(sx - 46, 486, 92, 7);
+    c.strokeStyle = '#1d1238'; c.lineWidth = 4;
+    c.beginPath(); c.moveTo(sx - 40, 486); c.lineTo(sx - 40, 442); c.moveTo(sx + 40, 486); c.lineTo(sx + 40, 442); c.stroke();
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = i % 2 ? '#f4ead8' : '#ff8fa3';
+      poly(c, [[sx - 52 + i * 17.4, 446], [sx - 52 + (i + 1) * 17.4, 446], [sx, 420]], c.fillStyle);
+    }
+    const swirl = mut.has('cotton-candy');
+    const candyCol = swirl ? '#3ad6d0' : '#ff9ec4';
+    for (const [ox, oy, r] of [[-24, 466, 17], [2, 458, 20], [26, 468, 15]]) {
+      c.strokeStyle = '#f4ead8'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(sx + ox, 490); c.lineTo(sx + ox, oy + r - 2); c.stroke();
+      glow(c, sx + ox, oy, r + 12, candyCol, 0.4);
+      circle(c, sx + ox, oy, r, candyCol);
+      circle(c, sx + ox - r * 0.4, oy - r * 0.4, r * 0.55, swirl ? '#8be0d4' : '#ffc4dc');
+      if (swirl) {
+        c.strokeStyle = 'rgba(255,255,255,0.92)'; c.lineWidth = 3;
+        c.beginPath(); c.arc(sx + ox, oy, r * 0.58, 0.4, 4.4); c.stroke();
+        c.beginPath(); c.arc(sx + ox, oy, r * 0.3, 2.2, 6.4); c.stroke();
+      }
+    }
+  }
+  // clown greeter (nose size is a difference)
+  {
+    const px = 190, bob = Math.sin(t * 2.6) * 2.4;
+    c.save(); c.translate(px, 500 + bob);
+    c.fillStyle = '#3ad6d0'; c.fillRect(-15, -6, 12, 34);           // legs
+    c.fillStyle = '#ffd166'; c.fillRect(4, -6, 12, 34);
+    c.fillStyle = '#a03a5e';
+    c.beginPath(); c.ellipse(-12, 30, 13, 6, 0, 0, TAU); c.fill();  // shoes
+    c.beginPath(); c.ellipse(14, 30, 13, 6, 0, 0, TAU); c.fill();
+    rr(c, -19, -44, 38, 42, 12); c.fillStyle = '#e8506b'; c.fill(); // torso
+    circle(c, 0, -32, 4.4, '#ffd166'); circle(c, 0, -19, 4.4, '#ffd166');
+    c.strokeStyle = '#e8506b'; c.lineWidth = 9; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(-17, -38); c.quadraticCurveTo(-34, -26, -30, -8); c.stroke();
+    c.beginPath(); c.moveTo(17, -38); c.quadraticCurveTo(36, -44, 34, -62 + Math.sin(t * 3.4) * 4); c.stroke(); // waving
+    circle(c, -30, -7, 6, '#fdf6ec');
+    circle(c, 34, -64 + Math.sin(t * 3.4) * 4, 6, '#fdf6ec');
+    // ruff collar + head
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * TAU;
+      circle(c, Math.cos(a) * 15, -50 + Math.sin(a) * 7, 7.4, i % 2 ? '#ffd166' : '#8be0d4');
+    }
+    circle(c, 0, -68, 19, '#fdf6ec');
+    circle(c, -17, -76, 8.4, '#e8506b'); circle(c, 17, -76, 8.4, '#e8506b'); // hair puffs
+    poly(c, [[-11, -82], [11, -82], [0, -106]], '#3a2566');                    // party hat
+    circle(c, 0, -107, 5, '#ffd166');
+    circle(c, -7, -72, 2.8, '#241238'); circle(c, 7, -72, 2.8, '#241238');
+    c.strokeStyle = '#a03a5e'; c.lineWidth = 2.6;
+    c.beginPath(); c.arc(0, -62, 9, 0.25, Math.PI - 0.25); c.stroke();         // grin
+    const noseR = mut.has('clown-nose') ? 10.5 : 5.4;
+    glow(c, 0, -66, noseR + 12, '#e8506b', 0.55);
+    circle(c, 0, -66, noseR, '#e8506b');
+    circle(c, -noseR * 0.34, -66 - noseR * 0.34, noseR * 0.3, 'rgba(255,255,255,0.75)');
+    c.restore();
+  }
+  // popcorn cart (added in panel B; bare pitch otherwise)
+  if (mut.has('popcorn-cart')) {
+    const px = 522;
+    glow(c, px, 462, 62, '#ffb84d', 0.5);
+    c.fillStyle = '#8a3a5e'; c.fillRect(px - 44, 478, 88, 40);
+    c.fillStyle = '#ffd166'; c.fillRect(px - 44, 478, 88, 7);
+    rr(c, px - 38, 428, 76, 52, 6); c.fillStyle = 'rgba(255,240,200,0.92)'; c.fill();
+    c.strokeStyle = '#a03a5e'; c.lineWidth = 3.4; c.stroke();
+    const prng = makeRng(seed + 21);
+    for (let i = 0; i < 26; i++) {
+      circle(c, px - 32 + prng() * 64, 436 + prng() * 40, 5.4 + prng() * 3.4, i % 3 ? '#fff3d0' : '#ffd98a');
+    }
+    for (let i = 0; i < 6; i++) {
+      c.fillStyle = i % 2 ? '#f4ead8' : '#d94f5c';
+      poly(c, [[px - 52 + i * 17.4, 430], [px - 52 + (i + 1) * 17.4, 430], [px, 402]], c.fillStyle);
+    }
+    circle(c, px - 30, 526, 11, '#2c1c52'); circle(c, px + 30, 526, 11, '#2c1c52');
+    circle(c, px - 30, 526, 4.4, '#ffd166'); circle(c, px + 30, 526, 4.4, '#ffd166');
+    c.fillStyle = '#a03a5e'; c.textAlign = 'center'; c.textBaseline = 'middle';
+    c.font = '900 13px Georgia, serif';
+    c.fillText('POPCORN', px, 500);
+  } else {
+    // empty pitch: chalk outline + a lone crate, so panel A reads intentional
+    c.strokeStyle = 'rgba(244,234,216,0.4)'; c.lineWidth = 2.4; c.setLineDash([8, 7]);
+    c.strokeRect(478, 452, 88, 72); c.setLineDash([]);
+    c.fillStyle = '#4a3226'; c.fillRect(500, 492, 30, 30);
+    c.strokeStyle = 'rgba(20,12,8,0.6)'; c.strokeRect(500, 492, 30, 30);
+  }
+  vignette(c);
+}
+
+const PAINTERS = { harbor, alpine, desert, kyoto, temple, carnival };
 
 // Foreground framing silhouettes: a dark near layer at the corners gives
 // each diorama a third depth plane. Kept to the edges so no difference
@@ -1010,6 +1358,27 @@ function foreground(c, id, t) {
       c.beginPath(); c.moveTo(bx, 540);
       c.quadraticCurveTo(bx + Math.sin(t * 1.3 + bx) * 14, 470, bx + Math.sin(t * 1.3 + bx + 1) * 18, 408);
       c.stroke();
+    }
+  } else if (id === 'carnival') {
+    // bunting swags in the top corners + crowd silhouettes along the bottom
+    for (const [x0, dir] of [[-6, 1], [W + 6, -1]]) {
+      c.strokeStyle = 'rgba(16,10,34,0.9)'; c.lineWidth = 2.6;
+      c.beginPath(); c.moveTo(x0, 6);
+      c.quadraticCurveTo(x0 + dir * 92, 44, x0 + dir * 178, 10); c.stroke();
+      const cols = ['#e8506b', '#ffd166', '#3ad6d0', '#ff8fa3'];
+      for (let i = 0; i < 7; i++) {
+        const u = (i + 0.5) / 7;
+        const x = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * (x0 + dir * 92) + u * u * (x0 + dir * 178);
+        const y = (1 - u) * (1 - u) * 6 + 2 * (1 - u) * u * 44 + u * u * 10;
+        poly(c, [[x - 9, y], [x + 9, y], [x, y + 17]], cols[i % 4]);
+      }
+    }
+    c.fillStyle = 'rgba(14,8,32,0.92)';
+    const hrng = makeRng(4242);
+    for (let x = -14; x < W + 20; x += 34) {
+      const r = 13 + hrng() * 7, y = 546 - hrng() * 8 + Math.sin(t * 2 + x) * 1.6;
+      circle(c, x, y, r, 'rgba(14,8,32,0.92)');
+      c.fillRect(x - r, y, r * 2, 30);
     }
   }
   c.restore();
@@ -1220,6 +1589,27 @@ function enrich(c, id, t, seed) {
       }
       c.restore();
     }
+  } else if (id === 'carnival') {
+    // falling confetti, identical on both panels
+    const cols = ['#ffd166', '#ff8fa3', '#8be0d4', '#f4ead8', '#b18cff'];
+    for (let i = 0; i < 54; i++) {
+      const x = (rng() * W + Math.sin(t * 1.3 + i * 2.2) * 12 + W) % W;
+      const y = (rng() * H + t * (13 + rng() * 17)) % H;
+      c.save(); c.translate(x, y); c.rotate(t * (1 + rng() * 2) + i);
+      c.globalAlpha = 0.4 + rng() * 0.55;
+      c.fillStyle = cols[i % 5];
+      c.fillRect(-3.4, -1.7, 6.8, 3.4);
+      c.restore();
+    }
+    c.globalAlpha = 1;
+    // puddle reflections of the midway lights
+    for (let i = 0; i < 18; i++) {
+      const x = 30 + rng() * (W - 60), y = 452 + rng() * 76;
+      c.globalAlpha = 0.16 + rng() * 0.3;
+      c.fillStyle = cols[i % 5];
+      rr(c, x, y, 12 + rng() * 34, 2.6, 1.3); c.fill();
+    }
+    c.globalAlpha = 1;
   }
   c.restore();
 }
