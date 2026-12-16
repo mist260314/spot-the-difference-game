@@ -39,7 +39,7 @@ bottom of the screen (unfound words wait as dashed slots). Clear the scene and t
 - Keyboard: arrow keys move the reticle, `Enter` clicks, `Tab` switches
   picture, `M` mutes, `?` shows help.
 
-## Five scenes, 39 differences
+## Six scenes, 52 differences
 
 | Scene | Differences | Clock | What changes |
 |---|---|---|---|
@@ -48,10 +48,13 @@ bottom of the screen (unfound words wait as dashed slots). Clear the scene and t
 | Desert Caravan | 7 | 110s | the sun grows, tent gains stripes, a pot appears… |
 | Kyoto Alley in autumn | 9 | 130s | shop renumbers itself, cat flicks its tail, wheel grows… |
 | Sunken Temple | 11 | 150s | statue opens its eye, fish thin out, a pearl waits… |
+| Midnight Carnival | 13 | 170s | fireworks never come, wheel star dies, popcorn appears… |
 
-All 39 differences by kind: colour 8 · missing 5 · added 5 · pattern 5 ·
-light 4 · count 4 · flipped 3 · resized 2 · shape 1 · moved 1 ·
-letter 1. Early scenes change big things, late scenes change small ones;
+All 52 differences by kind: colour 11 · missing 7 · added 6 · pattern 6 ·
+count 5 · light 5 · flipped 4 · resized 3 · letter 2 · shape 2 ·
+moved 1. The carnival finale mixes nine kinds in one scene — crescent
+moon fills, balloons and fireworks vanish, the ticket booth respells
+itself TICKETZ, a popcorn cart materialises on a chalked pitch. Early scenes change big things, late scenes change small ones;
 the clock grows with the count so pressure comes from looking, not from
 an unfair timer — and the endgame refund (above) rewards finishing.
 
@@ -60,7 +63,8 @@ alone: every colour swap also changes pattern or shape on the changed
 side — the sail and scarf gain stripes, blanket dots become diamonds,
 the cactus flower grows two extra petals, maple canopy gains pale
 speckles, soda cans gain a diagonal stripe, gems sparkle, coral tips
-turn pale. Found is always ring + check, wrong is always an X, the
+turn pale, the gondola gains stripes, the carousel horse gains spots,
+the cotton candy gains a white swirl. Found is always ring + check, wrong is always an X, the
 hint is a circling firefly (motion, not hue). Hit circles stay generous
 (≥30px, plus a 16px "ALMOST!" near-miss buffer) so the game tests
 looking, not pixel-hunting. Full keyboard play: arrows + Enter, Tab
@@ -99,5 +103,5 @@ still unfound, and the remaining counter in frame. The four shots each
 show a different selling point: 1-start the title/attract harbor with
 the story strip half-lit, 2-play Kyoto mid-hunt with the dual magnifier
 lens open and combo x4, 3-hint the Alpine hint firefly circling a
-hiding difference, 4-hard the Sunken Temple endgame — 8 found, last-3
-refund counter lit, combo x5, 18 seconds on the clock.
+hiding difference, 4-hard the Midnight Carnival finale endgame — 10
+found, last-3 refund counter lit, combo x5, 22 seconds on the clock.
