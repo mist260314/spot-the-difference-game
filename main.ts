@@ -131,6 +131,23 @@ else {
   } catch { problems.push('.makefun/owner.json is not valid JSON'); }
 }
 
+// Round-2 polish preflight: the enrichment overlay (midground silhouettes,
+// atmosphere, small life drawn identically on both panels) must be wired
+// into drawScene, or the screenshots regress to flat empty vector colour.
+const scenesFile = join(gameDir, 'src', 'scenes.js');
+if (!existsSync(scenesFile)) problems.push('game/src/scenes.js is missing');
+else {
+  const scenesText = readFileSync(scenesFile, 'utf8');
+  if (!/function enrich\(/.test(scenesText) || !/enrich\(c, level\.id/.test(scenesText)) {
+    problems.push('scenes.js enrichment overlay is not wired into drawScene');
+  }
+  for (const id of ['harbor', 'alpine', 'desert', 'kyoto', 'temple']) {
+    if (!scenesText.includes(`id === '${id}'`)) {
+      problems.push(`scenes.js enrichment pass has no ${id} branch`);
+    }
+  }
+}
+
 let gameBytes = 0;
 const gameFiles = walk(gameDir);
 for (const file of gameFiles) gameBytes += statSync(file).size;
