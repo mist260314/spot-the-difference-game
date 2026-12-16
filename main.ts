@@ -20,7 +20,10 @@
 // birds and sand streaks, drifting maple leaves, a cruising fish school,
 // breathing carnival bulbs) drawn as a pure function of scene, time and
 // seed — no mutation input, so both panels animate pixel-identically and
-// the life can never fake or hide a difference.
+// the life can never fake or hide a difference. Clears earn 1–3 stars
+// (finish / accuracy / unaided-and-brisk); best stars and score per scene
+// persist in localStorage and ride on the title buttons — 18 stars to
+// chase across the six scenes, stamped in one by one on the clear card.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -244,6 +247,29 @@ else {
   const engineText = readFileSync(join(gameDir, 'src', 'engine.js'), 'utf8');
   for (const rule of ['FINAL_CLUES', 'FINAL_REFUND', 'PERFECT_BONUS']) {
     if (!engineText.includes(rule)) problems.push(`engine.js endgame rule ${rule} missing`);
+  }
+  // Round-7 preflight: the retention system the README promises — star
+  // rating, per-scene records persisted in localStorage, stars on the
+  // title buttons — must exist in engine and renderer, and the start
+  // screenshot pose must seed records so the chase is in frame.
+  for (const fn of ['starsFor', 'sanitizeRecords', 'mergeRecord', 'totalStars']) {
+    if (!engineText.includes(`export function ${fn}(`)) {
+      problems.push(`engine.js retention function ${fn} missing`);
+    }
+  }
+  const mainText = readFileSync(join(gameDir, 'src', 'main.js'), 'utf8');
+  if (!mainText.includes("localStorage.setItem('second-look-records-v1'")) {
+    problems.push('main.js does not persist per-scene records to localStorage');
+  }
+  if (!/function drawStar\(/.test(mainText) || !mainText.includes('totalStars(records')) {
+    problems.push('main.js star rendering / total-stars display missing');
+  }
+  const shotsText = readFileSync(join(gameDir, 'src', 'shots.js'), 'utf8');
+  if (!shotsText.includes('records:')) {
+    problems.push('shots.js start pose does not seed retention records');
+  }
+  if (!readme.includes('localStorage') || !readme.includes('18 stars')) {
+    problems.push('README does not describe localStorage retention / 18 stars');
   }
 }
 
