@@ -10,9 +10,9 @@ export const SHOTS = {
   play: { level: 3, mode: 'play', found: 4, score: 3100, combo: 4, time: 96, hints: 2, lens: true, freshLabel: true },
   // Alpine: the hint firefly is circling an unfound difference.
   hint: { level: 1, mode: 'play', found: 3, score: 1750, combo: 2, time: 78, hints: 2, hint: true },
-  // Sunken Temple endgame: eight found, three hiding, 18 seconds, x5 combo,
-  // the last find still bursting with its story word.
-  hard: { level: 4, mode: 'play', found: 8, score: 6850, combo: 5, time: 18, hints: 1, freshLabel: true },
+  // Midnight Carnival finale endgame: ten found, three hiding, 22 seconds,
+  // x5 combo, the last find still bursting with its story word.
+  hard: { level: 5, mode: 'play', found: 10, score: 9200, combo: 5, time: 22, hints: 1, freshLabel: true },
 };
 export function shotFromQuery(search) {
   const q = new URLSearchParams(search);
