@@ -4,8 +4,17 @@
 // and the counter of how many remain — exactly what the competition asks
 // the screenshots to show.
 export const SHOTS = {
-  // Title over Lantern Harbor; the attract demo has found two, three remain.
-  start: { level: 0, mode: 'title', found: 2, score: 300, combo: 0, time: 90, hints: 3 },
+  // Title over Lantern Harbor; the attract demo has found two, three
+  // remain, and the scene buttons carry saved stars + best scores — a
+  // returning player's chase (11 of 18 stars, carnival still untouched).
+  start: {
+    level: 0, mode: 'title', found: 2, score: 300, combo: 0, time: 90, hints: 3,
+    records: {
+      harbor: { stars: 3, best: 2450 }, alpine: { stars: 2, best: 1980 },
+      desert: { stars: 3, best: 2210 }, kyoto: { stars: 2, best: 3120 },
+      temple: { stars: 1, best: 2680 },
+    },
+  },
   // Mid-level Kyoto: three rings stamped, magnifier lens open, combo x4.
   play: { level: 3, mode: 'play', found: 4, score: 3100, combo: 4, time: 96, hints: 2, lens: true, freshLabel: true },
   // Alpine: the hint firefly is circling an unfound difference.
