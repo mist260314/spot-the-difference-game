@@ -166,10 +166,21 @@ function frame() {
   }
   shake = Math.max(0, shake - dt * 3);
 
-  // backdrop
+  // backdrop: deep indigo with drifting bokeh dust and a gold hairline frame
   const bg = ctx.createLinearGradient(0, 0, 0, H);
-  bg.addColorStop(0, '#171331'); bg.addColorStop(0.55, '#211a47'); bg.addColorStop(1, '#120e2a');
+  bg.addColorStop(0, '#1b1640'); bg.addColorStop(0.55, '#251d52'); bg.addColorStop(1, '#130f2e');
   ctx.fillStyle = bg; ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 70; i++) {
+    const bx = (i * 173.3) % W, by = (i * 97.7 + Math.sin(t * 0.4 + i) * 6 + H) % H;
+    ctx.globalAlpha = 0.05 + (i % 5) * 0.022;
+    ctx.beginPath(); ctx.arc(bx, by, 1.4 + (i % 4) * 1.5, 0, Math.PI * 2);
+    ctx.fillStyle = i % 3 ? '#cfc6ff' : '#ffd166'; ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = 'rgba(255,209,102,0.34)'; ctx.lineWidth = 1.6;
+  rr(7, 7, W - 14, H - 14, 18); ctx.stroke();
+  ctx.strokeStyle = 'rgba(160,148,230,0.18)';
+  rr(12, 12, W - 24, H - 24, 14); ctx.stroke();
   ctx.save();
   if (shake > 0 && !reducedMotion) ctx.translate((Math.random() - 0.5) * shake * 7, (Math.random() - 0.5) * shake * 5);
 
@@ -350,8 +361,10 @@ function drawPanels(t) {
       ctx.stroke();
     }
     ctx.restore();
+    rr(x - 5.5, PANEL_Y - 5.5, PANEL_W + 11, PANEL_H + 11, 17);
+    ctx.strokeStyle = 'rgba(255,209,102,0.42)'; ctx.lineWidth = 1.6; ctx.stroke();
     rr(x, PANEL_Y, PANEL_W, PANEL_H, 13);
-    ctx.strokeStyle = 'rgba(200,190,255,0.4)'; ctx.lineWidth = 2; ctx.stroke();
+    ctx.strokeStyle = 'rgba(220,210,255,0.55)'; ctx.lineWidth = 2; ctx.stroke();
   }
   effects = effects.filter((e) => t - e.at < 1.8 || e.kind === 'ring' && t - e.at < 2);
   if (lensHeld || lensToggle) drawLens(t); else lensGeom = null;
@@ -411,7 +424,9 @@ function drawLens(t) {
 function drawStory(t) {
   const y = 632;
   pill(24, y, W - 48, 86, 'rgba(20,16,48,0.88)', 'rgba(160,148,230,0.4)');
-  text('THE STORY SO FAR — every difference is a word', 48, y + 17, 12.5, '#8f86c0', 'left', 900);
+  text('THE STORY SO FAR — every difference is a word', 48, y + 17, 12.5, '#a89ad8', 'left', 900);
+  const lvTotal = levelOf(g).diffs.length;
+  text(`${g.found.size} / ${lvTotal} WORDS REVEALED`, W - 48, y + 17, 12.5, '#ffd166', 'right', 900);
   const parts = storyParts(g);
   // tokenise into words; story words become capsule slots
   const tokens = [];
@@ -471,21 +486,42 @@ function drawFooter(t) {
 }
 
 function drawTitle(t) {
-  // No card: the title sits in the sky band so the live attract demo —
-  // boat, pier lantern, lighthouse — stays fully visible behind it.
+  // A soft dark band across the sky so the title reads crisply while the
+  // live attract demo — boat, pier lantern, lighthouse — stays visible.
+  const band = ctx.createLinearGradient(0, 78, 0, 252);
+  band.addColorStop(0, 'rgba(13,10,36,0)');
+  band.addColorStop(0.24, 'rgba(13,10,36,0.58)');
+  band.addColorStop(0.78, 'rgba(13,10,36,0.58)');
+  band.addColorStop(1, 'rgba(13,10,36,0)');
+  ctx.fillStyle = band; ctx.fillRect(24, 78, W - 48, 174);
   ctx.save();
-  ctx.shadowColor = 'rgba(10,6,30,0.85)'; ctx.shadowBlur = 16; ctx.shadowOffsetY = 3;
-  text('SECOND LOOK', 640, 128, 56, '#ffe9a8', 'center', 900, 'Georgia, serif');
-  text('Two pictures. One of them is lying.', 640, 172, 21, '#ffffff', 'center', 700, 'Georgia, serif');
-  text('Click every difference — each one rewrites a word of the story below.', 640, 202, 16.5, '#efeaff', 'center', 600);
+  ctx.shadowColor = 'rgba(10,6,30,0.9)'; ctx.shadowBlur = 18; ctx.shadowOffsetY = 3;
+  const tg = ctx.createLinearGradient(0, 96, 0, 160);
+  tg.addColorStop(0, '#fff6d8'); tg.addColorStop(0.55, '#ffe9a8'); tg.addColorStop(1, '#f2b04e');
+  ctx.font = '900 64px Georgia, serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.fillStyle = tg; ctx.fillText('SECOND LOOK', 640, 130);
+  text('Two pictures. One of them is lying.', 640, 182, 22, '#ffffff', 'center', 700, 'Georgia, serif');
+  text('Click every difference — each one rewrites a word of the story below.', 640, 212, 16.5, '#efeaff', 'center', 600);
   ctx.restore();
+  // gold rule with a centre diamond under the subtitle
+  ctx.strokeStyle = 'rgba(255,209,102,0.8)'; ctx.lineWidth = 1.8;
+  ctx.beginPath(); ctx.moveTo(470, 162); ctx.lineTo(618, 162);
+  ctx.moveTo(662, 162); ctx.lineTo(810, 162); ctx.stroke();
+  ctx.save(); ctx.translate(640, 162); ctx.rotate(Math.PI / 4);
+  ctx.fillStyle = '#ffd166'; ctx.fillRect(-5.5, -5.5, 11, 11); ctx.restore();
+  ctx.save();
+  ctx.shadowColor = 'rgba(255,180,60,0.65)'; ctx.shadowBlur = 22 + Math.sin(t * 3) * 7;
   button('start', 510, 452, 260, 54, '▶  START LOOKING', { primary: true, size: 20 });
+  ctx.restore();
   text('5 scenes · magnifier lens · hint firefly · combos & stars'
     + (bestScore > 0 ? ` · best ${bestScore.toLocaleString()}` : ''),
     640, 532, 15, '#cfc6f5', 'center', 700);
+  const dots = ['#e8765a', '#84ffbe', '#f2b04e', '#d94f3a', '#3ad6d0'];
   LEVELS.forEach((lv, i) => {
     const cx = 640 + (i - 2) * 118;
     button(`level-${i}`, cx - 52, 556, 104, 40, `${i + 1}. ${lv.name.split(' ')[0]}`, { size: 14 });
+    ctx.beginPath(); ctx.arc(cx - 40, 568, 4.6, 0, Math.PI * 2);
+    ctx.fillStyle = dots[i]; ctx.fill();
   });
 }
 
