@@ -15,6 +15,12 @@
 // stamped ring down into the story bar, shockwaves and star sparks burst
 // on both panels, and combo streaks earn a banner. A magnifier lens shows
 // pictures zoomed side by side; a hint firefly circles what still hides.
+// Every scene also breathes through a synchronised ambient layer (gull
+// flock and water glints, twinkling stars and a shooting star, thermal
+// birds and sand streaks, drifting maple leaves, a cruising fish school,
+// breathing carnival bulbs) drawn as a pure function of scene, time and
+// seed — no mutation input, so both panels animate pixel-identically and
+// the life can never fake or hide a difference.
 //
 // Serve it locally with `node serve.ts`, then open http://localhost:8080.
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
@@ -162,6 +168,28 @@ else {
       problems.push(`scenes.js enrichment pass has no ${id} branch`);
     }
   }
+  // Round-6 preflight: the synchronised ambient layer must be wired into
+  // drawScene, cover every scene, and structurally never see the mutation
+  // set — that is what guarantees identical animation on both panels.
+  const ambientStart = scenesText.indexOf('export function ambient(');
+  const ambientEnd = scenesText.indexOf('export function drawScene(');
+  if (ambientStart < 0 || ambientEnd < 0 || !/ambient\(c, level\.id, t, level\.seed\)/.test(scenesText)) {
+    problems.push('scenes.js ambient layer is not wired into drawScene');
+  } else {
+    const ambientBody = scenesText.slice(ambientStart, ambientEnd);
+    if (/\bmut\b/.test(ambientBody)) {
+      problems.push('scenes.js ambient layer references mutations — panels could diverge');
+    }
+    for (const id of ['harbor', 'alpine', 'desert', 'kyoto', 'temple', 'carnival']) {
+      if (!ambientBody.includes(`id === '${id}'`)) {
+        problems.push(`scenes.js ambient layer has no ${id} branch`);
+      }
+    }
+  }
+  const readmeText = readFileSync(join(here, 'README.md'), 'utf8');
+  if (!readmeText.includes('synchronised ambient')) {
+    problems.push('README does not describe the synchronised ambient layer');
+  }
 }
 
 // Round-4 preflight: the dossier text (README.md) must agree with the
@@ -206,8 +234,8 @@ else {
     if (!new RegExp(`function ${id}\\(c, mut, t, seed\\)`).test(scenesText)) {
       problems.push(`scenes.js has no painter for level ${id}`);
     }
-    if ((scenesText.match(new RegExp(`id === '${id}'`, 'g')) ?? []).length < 2) {
-      problems.push(`scenes.js lacks enrich/foreground branch for level ${id}`);
+    if ((scenesText.match(new RegExp(`id === '${id}'`, 'g')) ?? []).length < 3) {
+      problems.push(`scenes.js lacks enrich/foreground/ambient branch for level ${id}`);
     }
     if (!audioText.includes(`${id}: [`)) {
       problems.push(`audio.js has no ambient pad for level ${id}`);
