@@ -58,7 +58,7 @@ export function sfxWhoosh() {
 }
 const PADS = {
   harbor: [196, 293.66], alpine: [174.61, 261.63], desert: [220, 329.63],
-  kyoto: [185, 277.18], temple: [146.83, 220],
+  kyoto: [185, 277.18], temple: [146.83, 220], carnival: [164.81, 246.94],
 };
 export function startPad(levelId) {
   if (!ctx) return;
