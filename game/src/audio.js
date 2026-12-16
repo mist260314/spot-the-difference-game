@@ -33,6 +33,9 @@ export function sfxFound(combo) {
   tone(base, 0.34, 'sine', 0.18);
   tone(base * 1.5, 0.4, 'sine', 0.13, 0.07);
   tone(base * 2, 0.5, 'triangle', 0.1, 0.14);
+  // paper-sparkle: quick pentatonic glints as the word flies home
+  [2, 2.5, 3, 4].forEach((m, i) => tone(base * m, 0.22, 'sine', 0.045, 0.2 + i * 0.09));
+  if (combo >= 3) tone(base * 3, 0.6, 'triangle', 0.07, 0.1, base * 4);
 }
 export function sfxWrong() { tone(140, 0.22, 'triangle', 0.16, 0, 82); }
 export function sfxHint() { tone(880, 0.3, 'sine', 0.1); tone(1174.7, 0.42, 'sine', 0.09, 0.12); }
