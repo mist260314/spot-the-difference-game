@@ -7,7 +7,8 @@
 // make.fun library.
 //
 // Two near-identical procedural dioramas side by side — a lantern harbor,
-// an alpine observatory, a desert caravan, a Kyoto alley, a sunken temple.
+// an alpine observatory, a desert caravan, a Kyoto alley, a sunken temple,
+// and a midnight carnival finale with thirteen differences of nine kinds.
 // Click each difference in either picture: a gold ring stamps both, and a
 // word of the story sentence below is revealed, because every difference
 // is a clue reality rewrote — the revealed word visibly flies from the
@@ -59,7 +60,7 @@ const walk = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }
   const stories = [...levelsText.matchAll(/story: '([^']+)'/g)].map((m) => m[1]);
   const diffWords = [...levelsText.matchAll(/d\('[^']+', \d+, \d+, \d+, '[^']+', '([^']+)'/g)].map((m) => m[1]);
   const slots = stories.flatMap((st) => [...st.matchAll(/\{([^}]+)\}/g)].map((m) => m[1]));
-  if (stories.length !== 5) problems.push(`levels.js holds ${stories.length} stories, needs 5`);
+  if (stories.length !== 6) problems.push(`levels.js holds ${stories.length} stories, needs 6`);
   if (slots.join(',') !== diffWords.join(',')) {
     problems.push('story placeholders do not match difference words in order');
   }
@@ -156,7 +157,7 @@ else {
   if (!/function enrich\(/.test(scenesText) || !/enrich\(c, level\.id/.test(scenesText)) {
     problems.push('scenes.js enrichment overlay is not wired into drawScene');
   }
-  for (const id of ['harbor', 'alpine', 'desert', 'kyoto', 'temple']) {
+  for (const id of ['harbor', 'alpine', 'desert', 'kyoto', 'temple', 'carnival']) {
     if (!scenesText.includes(`id === '${id}'`)) {
       problems.push(`scenes.js enrichment pass has no ${id} branch`);
     }
@@ -194,6 +195,22 @@ else {
                      'maple', 'vending-soda', 'chest-gems', 'coral']) {
     if (!scenesText.includes(`mut.has('${cue}')`)) {
       problems.push(`scenes.js pattern cue for colour difference ${cue} missing`);
+    }
+  }
+  // Every level in levels.js must have a painter, an enrichment branch, a
+  // foreground branch and an ambient pad — a level added to the data but
+  // not to the painters would crash drawScene on the title screen.
+  const levelIds = [...levelsText.matchAll(/id: '([^']+)', name:/g)].map((m) => m[1]);
+  const audioText = readFileSync(join(gameDir, 'src', 'audio.js'), 'utf8');
+  for (const id of levelIds) {
+    if (!new RegExp(`function ${id}\\(c, mut, t, seed\\)`).test(scenesText)) {
+      problems.push(`scenes.js has no painter for level ${id}`);
+    }
+    if ((scenesText.match(new RegExp(`id === '${id}'`, 'g')) ?? []).length < 2) {
+      problems.push(`scenes.js lacks enrich/foreground branch for level ${id}`);
+    }
+    if (!audioText.includes(`${id}: [`)) {
+      problems.push(`audio.js has no ambient pad for level ${id}`);
     }
   }
   const engineText = readFileSync(join(gameDir, 'src', 'engine.js'), 'utf8');
