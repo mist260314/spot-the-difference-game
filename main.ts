@@ -163,6 +163,45 @@ else {
   }
 }
 
+// Round-4 preflight: the dossier text (README.md) must agree with the
+// level data it describes — total differences, per-kind histogram,
+// per-level counts and clocks — and the accessibility pattern cues and
+// endgame rules the README promises must exist in the code. Judges read
+// the dossier against the screenshots; a stale number is a credibility
+// own-goal this check makes impossible.
+{
+  const levelsText = readFileSync(join(here, 'game', 'src', 'levels.js'), 'utf8');
+  const readme = readFileSync(join(here, 'README.md'), 'utf8');
+  const kinds = [...levelsText.matchAll(/d\('[^']+', \d+, \d+, \d+, '([^']+)',/g)].map((m) => m[1]);
+  const hist = new Map<string, number>();
+  for (const k of kinds) hist.set(k, (hist.get(k) ?? 0) + 1);
+  if (!readme.includes(`All ${kinds.length} differences by kind`)) {
+    problems.push(`README total does not match ${kinds.length} differences in levels.js`);
+  }
+  for (const [kind, n] of hist) {
+    const label = kind === 'color' ? 'colour' : kind; // README spells it out
+    if (!readme.includes(`${label} ${n}`)) {
+      problems.push(`README histogram missing "${label} ${n}"`);
+    }
+  }
+  for (const m of levelsText.matchAll(/name: '([^']+)', sub: '[^']+', seed: \d+, time: (\d+)/g)) {
+    if (!readme.includes(m[1]) || !readme.includes(`${m[2]}s`)) {
+      problems.push(`README level table missing ${m[1]} / ${m[2]}s`);
+    }
+  }
+  const scenesText = readFileSync(scenesFile, 'utf8');
+  for (const cue of ['boat-sail', 'snowman-scarf', 'camel-blanket', 'cactus-flower',
+                     'maple', 'vending-soda', 'chest-gems', 'coral']) {
+    if (!scenesText.includes(`mut.has('${cue}')`)) {
+      problems.push(`scenes.js pattern cue for colour difference ${cue} missing`);
+    }
+  }
+  const engineText = readFileSync(join(gameDir, 'src', 'engine.js'), 'utf8');
+  for (const rule of ['FINAL_CLUES', 'FINAL_REFUND', 'PERFECT_BONUS']) {
+    if (!engineText.includes(rule)) problems.push(`engine.js endgame rule ${rule} missing`);
+  }
+}
+
 let gameBytes = 0;
 const gameFiles = walk(gameDir);
 for (const file of gameFiles) gameBytes += statSync(file).size;
