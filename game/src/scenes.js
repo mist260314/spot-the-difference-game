@@ -148,6 +148,12 @@ function harbor(c, mut, t, seed) {
   c.beginPath(); c.moveTo(0, 6); c.lineTo(0, -96); c.stroke();
   const sail = mut.has('boat-sail') ? '#1fa8a0' : '#e8506b';
   poly(c, [[4, -94], [4, -8], [56, -8]], sail);
+  if (mut.has('boat-sail')) { // stripes too: readable without colour vision
+    c.save(); c.beginPath(); c.moveTo(4, -94); c.lineTo(4, -8); c.lineTo(56, -8); c.closePath(); c.clip();
+    c.fillStyle = 'rgba(255,255,255,0.85)';
+    for (let y = -78; y < -8; y += 18) c.fillRect(0, y, 60, 7);
+    c.restore();
+  }
   poly(c, [[-4, -84], [-4, -8], [-42, -8]], '#fdf3e3');
   c.fillStyle = 'rgba(255,255,255,0.28)';
   poly(c, [[4, -94], [4, -8], [24, -8]], 'rgba(255,255,255,0.25)');
@@ -280,6 +286,11 @@ function alpine(c, mut, t, seed) {
   const scarf = mut.has('snowman-scarf') ? '#7a4fd0' : '#d94f5c';
   rr(c, -17, -46, 34, 10, 5); c.fillStyle = scarf; c.fill();
   rr(c, 8, -38, 10, 26, 4); c.fillStyle = scarf; c.fill();
+  if (mut.has('snowman-scarf')) { // striped scarf: pattern cue, not colour alone
+    c.fillStyle = 'rgba(255,255,255,0.9)';
+    for (let x = -14; x < 16; x += 9) c.fillRect(x, -46, 4, 10);
+    for (let y = -34; y < -14; y += 9) c.fillRect(8, y, 10, 4);
+  }
   c.strokeStyle = '#5a4632'; c.lineWidth = 3.4; c.lineCap = 'round';
   c.beginPath(); c.moveTo(-22, -26); c.lineTo(-44, -44); c.moveTo(22, -26); c.lineTo(42, -18); c.stroke();
   circle(c, 0, -24, 3, '#22344d'); circle(c, 0, -12, 3, '#22344d');
@@ -415,7 +426,10 @@ function desert(c, mut, t, seed) {
   const blanket = mut.has('camel-blanket') ? '#7a4fd0' : '#1fa8a0';
   rr(c, -34, -128, 72, 44, 8); c.fillStyle = blanket; c.fill();
   c.fillStyle = '#ffd166';
-  for (let x = -26; x < 34; x += 15) { c.beginPath(); c.arc(x, -106, 4.6, 0, TAU); c.fill(); }
+  for (let x = -26; x < 34; x += 15) {
+    if (mut.has('camel-blanket')) poly(c, [[x, -113], [x + 6, -106], [x, -99], [x - 6, -106]], '#ffd166');
+    else { c.beginPath(); c.arc(x, -106, 4.6, 0, TAU); c.fill(); }
+  }
   c.strokeStyle = '#ffd166'; c.lineWidth = 3; rr(c, -34, -128, 72, 44, 8); c.stroke();
   // rider silhouette with turban
   circle(c, 4, -158, 12, '#8a5a34');
@@ -449,8 +463,9 @@ function desert(c, mut, t, seed) {
   c.strokeStyle = 'rgba(255,255,255,0.35)'; c.lineWidth = 2;
   for (const x of [-6, 0, 6]) { c.beginPath(); c.moveTo(x, -90); c.lineTo(x, -8); c.stroke(); }
   const flower = mut.has('cactus-flower') ? '#ffb84d' : '#ff6b9d';
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * TAU;
+  const petals = mut.has('cactus-flower') ? 8 : 6; // petal count cue, not colour alone
+  for (let i = 0; i < petals; i++) {
+    const a = (i / petals) * TAU;
     c.beginPath(); c.ellipse(Math.cos(a) * 9, -102 + Math.sin(a) * 7, 8, 5, a, 0, TAU);
     c.fillStyle = flower; c.fill();
   }
@@ -536,6 +551,13 @@ function kyoto(c, mut, t, seed) {
     const x = Math.cos(a) * rad, y = -192 + Math.sin(a) * rad * 0.72 + Math.sin(t * 1.4 + i) * 1.6;
     circle(c, x, y, 13 + rng() * 15, leafCols[i % 3]);
   }
+  if (mut.has('maple')) { // pale speckles: texture cue, not colour alone
+    const srng = makeRng(seed + 23);
+    for (let i = 0; i < 26; i++) {
+      const a = srng() * TAU, rad = Math.sqrt(srng()) * 72;
+      circle(c, Math.cos(a) * rad, -192 + Math.sin(a) * rad * 0.72, 2.6, 'rgba(255,246,220,0.9)');
+    }
+  }
   // falling leaves
   for (let i = 0; i < 12; i++) {
     const u = (t * 0.09 + i / 12) % 1;
@@ -613,6 +635,10 @@ function kyoto(c, mut, t, seed) {
     rr(c, -24 + colI * 14, -80 + row * 30, 10, 20, 3);
     c.fillStyle = canCols[(row * 3 + colI) % 4]; c.fill();
     c.fillStyle = 'rgba(255,255,255,0.75)'; c.fillRect(-24 + colI * 14, -80 + row * 30, 10, 4);
+    if (mut.has('vending-soda')) { // diagonal stripe: pattern cue, not colour alone
+      c.strokeStyle = 'rgba(255,255,255,0.9)'; c.lineWidth = 2.4;
+      c.beginPath(); c.moveTo(-24 + colI * 14, -64 + row * 30); c.lineTo(-14 + colI * 14, -76 + row * 30); c.stroke();
+    }
   }
   c.fillStyle = '#33303e'; c.fillRect(20, -80, 10, 26);
   circle(c, 25, -44, 4.4, '#ffd166');
@@ -848,6 +874,10 @@ function temple(c, mut, t, seed) {
   for (let i = 0; i < 16; i++) {
     const gx = -42 + grng() * 84, gy = -44 - grng() * 20 + Math.abs(gx) * 0.24;
     circle(c, gx, gy, 5.5 + grng() * 4, gemCols[i % 4]);
+    if (mut.has('chest-gems')) { // sparkle cross: shape cue, not colour alone
+      c.strokeStyle = 'rgba(255,255,255,0.95)'; c.lineWidth = 1.8;
+      c.beginPath(); c.moveTo(gx - 4, gy); c.lineTo(gx + 4, gy); c.moveTo(gx, gy - 4); c.lineTo(gx, gy + 4); c.stroke();
+    }
   }
   c.fillStyle = '#c9a84c';
   c.fillRect(-52, -34, 104, 7); c.fillRect(-6, -78, 12, 90);
@@ -859,7 +889,11 @@ function temple(c, mut, t, seed) {
   c.save(); c.translate(92, 512);
   c.strokeStyle = coralCol; c.lineCap = 'round';
   const branch = (x, y, ang, len, wdt, depth) => {
-    if (!depth) { circle(c, x, y, wdt * 0.75, coralCol); return; }
+    if (!depth) {
+      circle(c, x, y, wdt * 0.75, coralCol);
+      if (mut.has('coral')) circle(c, x, y, wdt * 0.34, '#ffffff'); // pale tips: not colour alone
+      return;
+    }
     const nx = x + Math.cos(ang) * len, ny = y + Math.sin(ang) * len;
     c.lineWidth = wdt; c.beginPath(); c.moveTo(x, y); c.lineTo(nx, ny); c.stroke();
     branch(nx, ny, ang - 0.42, len * 0.74, wdt * 0.72, depth - 1);
