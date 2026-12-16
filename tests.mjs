@@ -129,6 +129,28 @@ for (let li = 0; li < LEVELS.length; li++) {
   ok(JSON.stringify(LEVELS) === JSON.stringify(LEVELS), 'level data deterministic');
 }
 
+// endgame: last-3 finds refund time; flawless clear pays perfect bonus
+{
+  const g = fresh(0); // harbor: 5 diffs
+  const ds = LEVELS[0].diffs;
+  const e1 = E.clickAt(g, 0, ds[0].x, ds[0].y); // 4 left: no refund yet
+  ok(e1.timeRefund === 0, 'no refund before final clues');
+  const t0 = g.timeLeft;
+  const e2 = E.clickAt(g, 0, ds[1].x, ds[1].y); // 3 left: refund
+  ok(e2.timeRefund === E.FINAL_REFUND && g.timeLeft === t0 + E.FINAL_REFUND, 'final-clue find refunds time');
+  E.clickAt(g, 0, ds[2].x, ds[2].y);
+  E.clickAt(g, 0, ds[3].x, ds[3].y);
+  const before = g.score;
+  E.clickAt(g, 0, ds[4].x, ds[4].y); // clear, zero wrong
+  ok(g.perfectBonus === E.PERFECT_BONUS, 'flawless clear pays perfect bonus');
+  ok(g.score > before, 'perfect bonus added to score');
+  const g2 = fresh(0);
+  E.clickAt(g2, 0, 300, 300); // wrong (or near/already: force wrong count)
+  g2.wrong = 1;
+  for (const d of ds) E.clickAt(g2, 0, d.x, d.y);
+  ok(g2.perfectBonus === 0, 'no perfect bonus after a wrong click');
+}
+
 // screenshot poses all show markers found + several unfound
 for (const [name, s] of Object.entries(SHOTS)) {
   const total = LEVELS[s.level].diffs.length;
