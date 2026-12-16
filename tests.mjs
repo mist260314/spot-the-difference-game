@@ -206,5 +206,59 @@ for (const [name, s] of Object.entries(SHOTS)) {
   ok(total - s.found >= 3, `shot ${name} several unfound`);
 }
 
+// star rating: time, errors and hints each move the needle
+{
+  const base = { clicks: 5, wrong: 0, hintsUsed: 0, timeLeft: 60, levelTime: 90 };
+  ok(E.starsFor(base) === 3, 'clean brisk unaided clear is 3 stars');
+  ok(E.starsFor({ ...base, hintsUsed: 1 }) === 2, 'a hint costs the third star');
+  ok(E.starsFor({ ...base, timeLeft: 10 }) === 2, 'slow clear costs the third star');
+  ok(E.starsFor({ ...base, timeLeft: 18 }) === 3, 'a fifth of the clock left keeps 3 stars');
+  ok(E.starsFor({ ...base, clicks: 10, wrong: 3 }) === 2, 'accuracy under 80% costs a star');
+  ok(E.starsFor({ clicks: 10, wrong: 4, hintsUsed: 2, timeLeft: 2, levelTime: 90 }) === 1,
+    'messy slow hinted clear is 1 star');
+  ok(E.starsFor({ clicks: 0, wrong: 0, hintsUsed: 0, timeLeft: 90, levelTime: 90 }) === 3,
+    'degenerate zero-click input is safe');
+  // integration: hint + slow finish through the real engine
+  const g = fresh(0);
+  E.useHint(g);
+  g.timeLeft = 5;
+  for (const d of LEVELS[0].diffs) E.clickAt(g, 0, d.x, d.y);
+  ok(g.mode === 'clear' && g.stars === 2, 'engine awards 2 stars after hinted slow clear');
+  const g2 = fresh(0);
+  for (const d of LEVELS[0].diffs) E.clickAt(g2, 0, d.x, d.y);
+  ok(g2.stars === 3, 'engine awards 3 stars for clean brisk clear');
+}
+
+// retention records: merge keeps the best, sanitise drops junk
+{
+  const ids = LEVELS.map((l) => l.id);
+  let r = {};
+  let m = E.mergeRecord(r, 'harbor', 2, 1800);
+  ok(m.isNewBest && m.starsImproved && m.records.harbor.best === 1800, 'first clear sets record');
+  r = m.records;
+  m = E.mergeRecord(r, 'harbor', 3, 1500);
+  ok(!m.isNewBest && m.starsImproved && m.records.harbor.best === 1800
+    && m.records.harbor.stars === 3, 'stars improve without lowering best score');
+  m = E.mergeRecord(m.records, 'harbor', 1, 900);
+  ok(!m.isNewBest && !m.starsImproved && m.records.harbor.stars === 3, 'worse run changes nothing');
+  ok(E.totalStars(m.records, ids) === 3 && E.clearedScenes(m.records, ids) === 1,
+    'total stars / cleared scenes counted');
+  const dirty = E.sanitizeRecords({
+    harbor: { stars: 9, best: 2450.7 }, kyoto: { stars: '2', best: '3120' },
+    temple: { stars: -1, best: -50 }, bogus: { stars: 3, best: 9999 },
+    desert: 'junk', alpine: null,
+  }, ids);
+  ok(dirty.harbor.stars === 3 && dirty.harbor.best === 2450, 'sanitise clamps stars, floors best');
+  ok(dirty.kyoto.stars === 2 && dirty.kyoto.best === 3120, 'sanitise coerces numeric strings');
+  ok(!dirty.temple && !dirty.bogus && !dirty.desert && !dirty.alpine,
+    'sanitise drops negative, unknown and junk records');
+  ok(Object.keys(E.sanitizeRecords(null, ids)).length === 0
+    && Object.keys(E.sanitizeRecords('nope', ids)).length === 0, 'sanitise survives non-objects');
+  // the title screenshot pose seeds a believable returning player
+  const seeded = E.sanitizeRecords(SHOTS.start.records, ids);
+  ok(E.totalStars(seeded, ids) === 11 && E.clearedScenes(seeded, ids) === 5,
+    'start pose shows 11 of 18 stars, carnival untouched');
+}
+
 console.log(`${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);
