@@ -9,7 +9,7 @@ export const SHOTS = {
   // Mid-level Kyoto: three rings stamped, magnifier lens open, combo x4.
   play: { level: 3, mode: 'play', found: 3, score: 2450, combo: 4, time: 96, hints: 2, lens: true },
   // Alpine: the hint firefly is circling an unfound difference.
-  hint: { level: 1, mode: 'play', found: 2, score: 1150, combo: 0, time: 78, hints: 2, hint: true },
+  hint: { level: 1, mode: 'play', found: 3, score: 1750, combo: 2, time: 78, hints: 2, hint: true },
   // Sunken Temple endgame: eight found, three hiding, 18 seconds, x5 combo,
   // the last find still bursting with its story word.
   hard: { level: 4, mode: 'play', found: 8, score: 6850, combo: 5, time: 18, hints: 1, freshLabel: true },
