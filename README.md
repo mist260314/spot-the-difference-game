@@ -21,7 +21,13 @@ bottom of the screen (unfound words wait as dashed slots). Clear the scene and t
   ring is free, clicking *just* outside a difference is an "ALMOST!"
   near-miss with no penalty, and a flurry of wrong clicks costs once.
 - Find differences in quick succession to build a **combo up to x5**
-  (it decays after 6 seconds).
+  (it decays after 6 seconds). Each find pays 100 × combo.
+- **Endgame escalation** — once only the last 3 differences remain (the
+  counter turns mint and reads `LAST 3 — FINDS REFUND +5s`), every find
+  claws **+5 seconds** back: the smallest clues pay for their own hunt.
+- **Perfect bonus** — clear a scene with zero wrong clicks for **+250**
+  on top of the time bonus (10/second left), so careful looking beats
+  frantic clicking. Stars: finish / ≥80% accuracy / no hints.
 - **Magnifier lens** — press `Z` to toggle (or hold the right mouse
   button, or tap LENS): the lens shows the same spot in *both* pictures,
   zoomed 1.6x, side by side inside one frame, so a change jumps out as
@@ -35,19 +41,30 @@ bottom of the screen (unfound words wait as dashed slots). Clear the scene and t
 
 ## Five scenes, 39 differences
 
-| Scene | Differences | What changes |
-|---|---|---|
-| Lantern Harbor at dusk | 5 | sail colour, lighthouse lamp, a vanished gull… |
-| Alpine Observatory | 7 | crescent moon fills, telescope swings, aurora doubles… |
-| Desert Caravan | 7 | the sun grows, tent gains stripes, a pot appears… |
-| Kyoto Alley in autumn | 9 | shop renumbers itself, cat flicks its tail, wheel grows… |
-| Sunken Temple | 11 | statue opens its eye, fish thin out, a pearl waits… |
+| Scene | Differences | Clock | What changes |
+|---|---|---|---|
+| Lantern Harbor at dusk | 5 | 90s | striped sail, lighthouse lamp, a vanished gull… |
+| Alpine Observatory | 7 | 105s | crescent moon fills, telescope swings, aurora doubles… |
+| Desert Caravan | 7 | 110s | the sun grows, tent gains stripes, a pot appears… |
+| Kyoto Alley in autumn | 9 | 130s | shop renumbers itself, cat flicks its tail, wheel grows… |
+| Sunken Temple | 11 | 150s | statue opens its eye, fish thin out, a pearl waits… |
 
-Difference types rotate — missing, added, colour swap, moved, resized,
-light on/off, pattern, letter/number, flipped, count — and early scenes
-change big things while late scenes change small ones. Hit circles stay
-generous (≥30px) so the game tests looking, not pixel-hunting. Found is
-always ring + check, wrong is always an X: never colour alone.
+All 39 differences by kind: colour 8 · missing 5 · added 5 · pattern 5 ·
+light 4 · count 4 · flipped 3 · resized 2 · shape 1 · moved 1 ·
+letter 1. Early scenes change big things, late scenes change small ones;
+the clock grows with the count so pressure comes from looking, not from
+an unfair timer — and the endgame refund (above) rewards finishing.
+
+**Colour-blind friendly by construction.** No difference is colour
+alone: every colour swap also changes pattern or shape on the changed
+side — the sail and scarf gain stripes, blanket dots become diamonds,
+the cactus flower grows two extra petals, maple canopy gains pale
+speckles, soda cans gain a diagonal stripe, gems sparkle, coral tips
+turn pale. Found is always ring + check, wrong is always an X, the
+hint is a circling firefly (motion, not hue). Hit circles stay generous
+(≥30px, plus a 16px "ALMOST!" near-miss buffer) so the game tests
+looking, not pixel-hunting. Full keyboard play: arrows + Enter, Tab
+switches picture, Z lens, H hint, M mute, ? help.
 
 Each clear awards 1–3 stars (finish / accuracy / no hints) plus a time
 bonus of 10 points per second left. Time running out keeps your score
@@ -78,4 +95,9 @@ mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts   # build the dossier
 
 Screenshot poses for the hand-in: `?shot=start|play|hint|hard&seed=1` —
 each is a real game state with markers on found differences, several
-still unfound, and the remaining counter in frame.
+still unfound, and the remaining counter in frame. The four shots each
+show a different selling point: 1-start the title/attract harbor with
+the story strip half-lit, 2-play Kyoto mid-hunt with the dual magnifier
+lens open and combo x4, 3-hint the Alpine hint firefly circling a
+hiding difference, 4-hard the Sunken Temple endgame — 8 found, last-3
+refund counter lit, combo x5, 18 seconds on the clock.
