@@ -7,10 +7,18 @@ let pass = 0, fail = 0;
 const ok = (cond, name) => { if (cond) { pass++; } else { fail++; console.log('FAIL', name); } };
 const fresh = (lv = 0) => { const g = E.newGame(); E.startLevel(g, lv); E.beginPlay(g); return g; };
 
-// level shape: 5 scenes, difficulty ramp 5/7/7/9/11
-ok(LEVELS.length === 5, 'five levels');
-ok(JSON.stringify(LEVELS.map((l) => l.diffs.length)) === '[5,7,7,9,11]', 'diff ramp 5/7/7/9/11');
-ok(TOTAL_DIFFS === 39, '39 differences total');
+// level shape: 6 scenes, difficulty ramp 5/7/7/9/11/13
+ok(LEVELS.length === 6, 'six levels');
+ok(JSON.stringify(LEVELS.map((l) => l.diffs.length)) === '[5,7,7,9,11,13]', 'diff ramp 5/7/7/9/11/13');
+ok(TOTAL_DIFFS === 52, '52 differences total');
+// the carnival finale mixes every change kind and gets the longest clock
+{
+  const fin = LEVELS[5];
+  ok(fin.id === 'carnival', 'finale is the carnival');
+  ok(new Set(fin.diffs.map((d) => d.kind)).size >= 9, 'finale mixes 9+ change kinds');
+  ok(fin.time === Math.max(...LEVELS.map((l) => l.time)), 'finale clock is longest');
+  ok(fin.diffs.filter((d) => d.kind === 'color').length === 3, 'finale colour diffs carry pattern cues');
+}
 for (const lv of LEVELS) {
   const ids = new Set(lv.diffs.map((d) => d.id));
   ok(ids.size === lv.diffs.length, `${lv.id} diff ids unique`);
