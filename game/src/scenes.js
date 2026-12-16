@@ -981,10 +981,220 @@ function foreground(c, id, t) {
   c.restore();
 }
 
+/* ---------------- enrichment overlay ----------------
+   Deterministic detail pass drawn identically on both panels (never a
+   difference): midground silhouettes, atmosphere and small life that
+   keep flat areas from reading as empty vector colour. */
+function enrich(c, id, t, seed) {
+  const rng = makeRng(seed + 900);
+  c.save();
+  if (id === 'harbor') {
+    // dusk cloud wisps
+    for (const [x, y, wdt, col] of [[150, 70, 300, 'rgba(255,170,150,0.20)'], [430, 118, 260, 'rgba(255,150,160,0.16)'], [240, 168, 340, 'rgba(255,190,140,0.14)']]) {
+      c.fillStyle = col;
+      for (let i = 0; i < 5; i++) {
+        c.beginPath();
+        c.ellipse(x + (i - 2) * wdt / 5 + Math.sin(t * 0.2 + i) * 4, y + (i % 2) * 7, wdt / 4.4, 13 - Math.abs(i - 2) * 2.4, 0, 0, TAU);
+        c.fill();
+      }
+    }
+    // distant sails on the horizon
+    for (const [x, s] of [[262, 0.5], [356, 0.38], [70, 0.42]]) {
+      c.save(); c.translate(x, 390); c.scale(s, s);
+      poly(c, [[0, 0], [0, -52], [30, 0]], 'rgba(52,34,74,0.85)');
+      poly(c, [[-4, 0], [-4, -40], [-26, 0]], 'rgba(52,34,74,0.7)');
+      c.restore();
+    }
+    // chimney smoke over the shore houses
+    for (const bx of [52, 132]) {
+      for (let i = 0; i < 4; i++) {
+        const u = (t * 0.18 + i / 4 + bx / 200) % 1;
+        c.globalAlpha = 0.32 * (1 - u);
+        circle(c, bx + u * 26, 268 - u * 44, 4 + u * 8, '#e8d8e8');
+      }
+    }
+    c.globalAlpha = 1;
+    // pier crates, barrel and a harbour cat watching the boats
+    c.fillStyle = '#4a3226'; c.fillRect(318, 368, 24, 24); c.fillRect(330, 350, 20, 20);
+    c.strokeStyle = 'rgba(20,12,8,0.6)'; c.lineWidth = 2;
+    c.strokeRect(318, 368, 24, 24); c.strokeRect(330, 350, 20, 20);
+    c.fillStyle = '#5a4030';
+    c.beginPath(); c.ellipse(462, 378, 11, 14, 0, 0, TAU); c.fill();
+    c.strokeStyle = 'rgba(20,12,8,0.55)';
+    c.beginPath(); c.moveTo(451, 372); c.lineTo(473, 372); c.moveTo(451, 384); c.lineTo(473, 384); c.stroke();
+    c.fillStyle = '#241a38';
+    c.beginPath(); c.ellipse(430, 384, 10, 8, 0, 0, TAU); c.fill();
+    circle(c, 438, 374, 6.4, '#241a38');
+    poly(c, [[433, 370], [434, 362], [438, 368]], '#241a38');
+    poly(c, [[440, 368], [444, 361], [445, 369]], '#241a38');
+    c.strokeStyle = '#241a38'; c.lineWidth = 3.4; c.lineCap = 'round';
+    c.beginPath(); c.moveTo(421, 386); c.quadraticCurveTo(410, 380, 412, 368 + Math.sin(t * 2.2) * 2.4); c.stroke();
+    // lighthouse reflection streak on the water
+    for (let i = 0; i < 16; i++) {
+      const y = 404 + i * 8, wdt = 10 + i * 2.6;
+      c.globalAlpha = 0.34 - i * 0.017;
+      c.fillStyle = i % 2 ? '#f4ead8' : '#e8765a';
+      rr(c, 488 - wdt / 2 + Math.sin(t * 1.6 + i * 1.7) * 5, y, wdt, 3, 1.5); c.fill();
+    }
+    c.globalAlpha = 1;
+  } else if (id === 'alpine') {
+    // milky way diagonal
+    c.save(); c.translate(300, 120); c.rotate(0.5);
+    for (let i = 0; i < 130; i++) {
+      const x = (rng() - 0.5) * 640, y = (rng() - 0.5) * 74 * (1 - Math.abs(x) / 380);
+      c.globalAlpha = 0.14 + rng() * 0.5;
+      circle(c, x, y, 0.8 + rng() * 1.7, rng() > 0.8 ? '#ffe9c8' : '#d8ecff');
+    }
+    c.restore(); c.globalAlpha = 1;
+    // pine forest rows on the midground slopes
+    for (let i = 0; i < 15; i++) {
+      const x = 14 + i * 41 + (rng() - 0.5) * 14;
+      if (x > 220 && x < 440) continue; // keep the observatory clear
+      pine(c, x, 414 + rng() * 16, 0.52 + rng() * 0.2, 'rgba(16,52,60,0.9)', true);
+    }
+    for (let i = 0; i < 9; i++) {
+      const x = 30 + i * 68 + (rng() - 0.5) * 18;
+      if (x > 200 && x < 470) continue;
+      pine(c, x, 458 + rng() * 14, 0.72 + rng() * 0.22, 'rgba(13,44,48,0.95)', true);
+    }
+    // frozen pond sheen, bottom-left
+    c.save();
+    c.beginPath(); c.ellipse(96, 512, 86, 17, 0, 0, TAU);
+    c.fillStyle = grad(c, 10, 496, 182, 528, [[0, 'rgba(190,225,245,0.85)'], [1, 'rgba(140,190,225,0.55)']]);
+    c.fill(); c.clip();
+    for (let i = 0; i < 9; i++) {
+      c.globalAlpha = 0.35 + rng() * 0.3; c.fillStyle = '#ffffff';
+      rr(c, 24 + rng() * 130, 502 + rng() * 18, 12 + rng() * 30, 2.2, 1.1); c.fill();
+    }
+    c.restore(); c.globalAlpha = 1;
+    // footprints from the cabin toward the snowman
+    c.fillStyle = 'rgba(120,155,190,0.55)';
+    for (let i = 0; i < 11; i++) {
+      const x = 428 - i * 17, y = 478 + Math.sin(i * 0.9) * 9 + i * 1.6;
+      c.beginPath(); c.ellipse(x, y + (i % 2) * 6, 5.4, 3.2, -0.5, 0, TAU); c.fill();
+    }
+    // lantern posts along the path
+    for (const x of [372, 292]) {
+      c.strokeStyle = '#2c3e57'; c.lineWidth = 3.4;
+      c.beginPath(); c.moveTo(x, 486); c.lineTo(x, 446); c.stroke();
+      glow(c, x, 440, 30, '#ffd166', 0.6);
+      rr(c, x - 6, 432, 12, 15, 3); c.fillStyle = '#ffd98a'; c.fill();
+      poly(c, [[x - 9, 432], [x + 9, 432], [x, 423]], '#2c3e57');
+    }
+  } else if (id === 'desert') {
+    // distant bird flock
+    for (let i = 0; i < 7; i++) {
+      const x = 90 + i * 34 + Math.sin(t * 0.7 + i) * 5, y = 66 + (i % 3) * 17 + Math.cos(t + i) * 3;
+      c.strokeStyle = 'rgba(90,58,40,0.75)'; c.lineWidth = 2.2; c.lineCap = 'round';
+      const f = Math.sin(t * 5 + i * 1.6) * 3.4;
+      c.beginPath();
+      c.moveTo(x - 9, y - f); c.quadraticCurveTo(x - 3, y + 2, x, y);
+      c.quadraticCurveTo(x + 3, y + 2, x + 9, y - f);
+      c.stroke();
+    }
+    // scattered rocks and dry tufts in the foreground sand
+    for (let i = 0; i < 16; i++) {
+      const x = rng() * W, y = 470 + rng() * 62, s = 4 + rng() * 11;
+      poly(c, [[x - s, y], [x - s * 0.3, y - s * 0.72], [x + s * 0.6, y - s * 0.5], [x + s, y]], i % 2 ? 'rgba(146,102,62,0.9)' : 'rgba(122,84,50,0.9)');
+    }
+    c.strokeStyle = 'rgba(150,116,58,0.85)'; c.lineWidth = 2.4; c.lineCap = 'round';
+    for (let i = 0; i < 12; i++) {
+      const x = 16 + rng() * (W - 32), y = 492 + rng() * 42;
+      for (let k = -2; k <= 2; k++) {
+        c.beginPath(); c.moveTo(x, y);
+        c.quadraticCurveTo(x + k * 4, y - 12, x + k * 7 + Math.sin(t * 1.8 + x) * 2.4, y - 19 + Math.abs(k) * 3);
+        c.stroke();
+      }
+    }
+    // heat sparkle on the dune crests
+    for (let i = 0; i < 26; i++) {
+      c.globalAlpha = 0.16 + rng() * 0.3; c.fillStyle = '#fff3d0';
+      rr(c, rng() * W, 400 + rng() * 110, 7 + rng() * 20, 2, 1); c.fill();
+    }
+    c.globalAlpha = 1;
+  } else if (id === 'kyoto') {
+    // soft evening clouds
+    for (const [x, y, wdt] of [[330, 56, 280], [520, 104, 200], [90, 150, 190]]) {
+      c.fillStyle = 'rgba(255,226,200,0.34)';
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.ellipse(x + (i - 1.5) * wdt / 4, y + (i % 2) * 6, wdt / 4.6, 11 - Math.abs(i - 1.5) * 2, 0, 0, TAU);
+        c.fill();
+      }
+    }
+    // wooden plank lines + warm window halos on the house walls
+    c.strokeStyle = 'rgba(122,90,64,0.34)'; c.lineWidth = 2;
+    for (const [x, y, wdt, hgt] of [[18, 300, 190, 240], [392, 286, 194, 254], [208, 336, 188, 204]]) {
+      for (let px = x + 24; px < x + wdt - 8; px += 24) {
+        c.beginPath(); c.moveTo(px, y + 8); c.lineTo(px, y + hgt - 6); c.stroke();
+      }
+    }
+    glow(c, 268, 412, 52, '#ffcf8a', 0.34); glow(c, 452, 400, 52, '#ffcf8a', 0.34);
+    // noren curtains with shop glyphs over two doorways
+    for (const [x, col, glyph] of [[96, '#3a5a7c', '茶'], [452, '#7c3a4a', '酒']]) {
+      c.fillStyle = col;
+      for (let i = 0; i < 3; i++) c.fillRect(x + i * 21, 404, 19, 44);
+      c.fillStyle = '#f4ead8'; c.textAlign = 'center';
+      c.font = '700 17px Georgia, serif';
+      c.fillText(glyph, x + 31, 430);
+      c.fillStyle = '#4a3226'; c.fillRect(x - 4, 400, 71, 6);
+    }
+    // fallen maple leaves scattered on the street
+    const leafCols = ['#c23a2e', '#e8763a', '#d94f3a', '#f2b04e'];
+    for (let i = 0; i < 34; i++) {
+      const x = rng() * W, y = 478 + rng() * 56;
+      c.save(); c.translate(x, y); c.rotate(rng() * TAU);
+      c.globalAlpha = 0.55 + rng() * 0.4;
+      poly(c, [[0, -5], [4.4, 0], [0, 6], [-4.4, 0]], leafCols[i % 4]);
+      c.restore();
+    }
+    c.globalAlpha = 1;
+  } else if (id === 'temple') {
+    // drifting plankton motes
+    for (let i = 0; i < 90; i++) {
+      const x = (rng() * W + Math.sin(t * 0.6 + i) * 9 + W) % W;
+      const y = (rng() * H + t * (4 + rng() * 7)) % H;
+      c.globalAlpha = 0.14 + rng() * 0.42;
+      circle(c, x, y, 0.9 + rng() * 1.9, rng() > 0.75 ? '#c8ffe8' : '#bfe6ff');
+    }
+    c.globalAlpha = 1;
+    // background fish silhouettes cruising the blue
+    for (const [bx, by, s, dir] of [[120, 238, 0.8, 1], [470, 268, 0.65, -1], [300, 150, 0.55, 1], [540, 120, 0.5, -1]]) {
+      const x = bx + Math.sin(t * 0.5 + bx) * 16;
+      c.save(); c.translate(x, by + Math.sin(t * 1.4 + bx) * 4); c.scale(dir * s, s);
+      c.fillStyle = 'rgba(10,52,84,0.72)';
+      c.beginPath(); c.ellipse(0, 0, 26, 10, 0, 0, TAU); c.fill();
+      poly(c, [[-24, 0], [-40, -11], [-40, 11]], 'rgba(10,52,84,0.72)');
+      poly(c, [[-2, -9], [8, -19], [14, -8]], 'rgba(10,52,84,0.72)');
+      c.restore();
+    }
+    // sand ripples and extra shells
+    c.strokeStyle = 'rgba(120,96,64,0.4)'; c.lineWidth = 2.2;
+    for (let i = 0; i < 7; i++) {
+      const y = 496 + i * 7;
+      c.beginPath();
+      for (let x = 0; x <= W; x += 28) c.lineTo(x, y + Math.sin(x / 34 + i * 1.8) * 2.6);
+      c.stroke();
+    }
+    for (const [x, y, col] of [[140, 516, '#e8a8b8'], [392, 524, '#f2c8a8'], [512, 512, '#d8b8e8']]) {
+      c.save(); c.translate(x, y);
+      c.beginPath(); c.arc(0, 0, 13, Math.PI, 0); c.closePath();
+      c.fillStyle = col; c.fill();
+      c.strokeStyle = 'rgba(110,70,80,0.6)'; c.lineWidth = 1.8;
+      for (let k = -2; k <= 2; k++) {
+        c.beginPath(); c.moveTo(0, 0); c.lineTo(k * 6, -12 + Math.abs(k) * 2.4); c.stroke();
+      }
+      c.restore();
+    }
+  }
+  c.restore();
+}
+
 export function drawScene(c, level, mutated, t) {
   c.save();
   c.beginPath(); c.rect(0, 0, W, H); c.clip();
   PAINTERS[level.id](c, mutated ? new Set(level.diffs.map((diff) => diff.id)) : EMPTY, t, level.seed);
+  enrich(c, level.id, t, level.seed);
   foreground(c, level.id, t);
   c.restore();
 }
