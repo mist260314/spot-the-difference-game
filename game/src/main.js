@@ -213,7 +213,9 @@ function drawHud(t) {
     if (i < g.found.size) { ctx.fillStyle = '#ffd166'; ctx.fill(); }
     else { ctx.strokeStyle = 'rgba(220,210,255,0.8)'; ctx.lineWidth = 2.2; ctx.stroke(); }
   }
-  text(left === 0 ? 'ALL FOUND!' : `${left} LEFT TO FIND`, 640, 52, 16.5, '#ffd166', 'center', 900);
+  const endgame = g.mode === 'play' && left > 0 && left <= 3;
+  text(left === 0 ? 'ALL FOUND!' : endgame ? `LAST ${left} — FINDS REFUND +5s` : `${left} LEFT TO FIND`,
+    640, 52, endgame ? 15 : 16.5, endgame ? '#7ef0c9' : '#ffd166', 'center', 900);
   // score / combo / timer
   text(`SCORE ${g.score.toLocaleString()}`, 1254, 26, 21, '#ffffff', 'right', 900);
   if (g.combo > 1) {
@@ -651,7 +653,7 @@ function drawEndCard(t) {
     }
     text(line, 640, ly, 18, '#cfc6f5', 'center', 600, 'Georgia, serif');
   }
-  text(`Score ${g.score.toLocaleString()}   ·   Accuracy ${accuracy(g)}%${g.bonus ? `   ·   Time bonus +${g.bonus}` : ''}`,
+  text(`Score ${g.score.toLocaleString()}   ·   Accuracy ${accuracy(g)}%${g.bonus ? `   ·   Time bonus +${g.bonus}` : ''}${g.perfectBonus ? `   ·   PERFECT +${g.perfectBonus}` : ''}`,
     640, 452, 17, '#ffd166', 'center', 800);
   if (g.mode === 'clear') button('next', 500, 482, 280, 54, `NEXT: ${LEVELS[g.level + 1].name.toUpperCase()} ▶`, { primary: true, size: 17 });
   else if (g.mode === 'timeup') button('retry', 500, 482, 280, 54, '↻  TRY AGAIN', { primary: true, size: 19 });
@@ -670,6 +672,8 @@ function drawHelp() {
     '',
     'Wrong click: −50 points, −3 seconds, combo lost.',
     'Find differences quickly to build a combo up to x5.',
+    'Last 3 differences: each find refunds +5 seconds.',
+    'Clear a scene with no wrong clicks for a +250 perfect bonus.',
     'Press Z (or hold the right mouse button) for the magnifier lens:',
     'it shows the same spot in both pictures, zoomed, side by side —',
     'and you can click a difference right inside the lens.',
@@ -678,7 +682,7 @@ function drawHelp() {
     'Keyboard: arrow keys move the reticle, Enter clicks,',
     'Tab switches picture, M mutes.',
   ];
-  lines.forEach((line, i) => text(line, 640, 240 + i * 27, 17.5, '#efeaff', 'center', 600));
+  lines.forEach((line, i) => text(line, 640, 232 + i * 25, 17.5, '#efeaff', 'center', 600));
   button('close-help', 540, 548, 200, 50, 'GOT IT', { primary: true, size: 18 });
 }
 
