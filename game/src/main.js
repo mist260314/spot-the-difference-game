@@ -1,7 +1,7 @@
 // SECOND LOOK — a spot-the-difference game where every difference is a
 // word reality rewrote. Two procedural dioramas side by side; click what
 // changed in either picture, stamp gold rings on both, and watch the story
-// sentence at the bottom fill itself in. Five scenes, a magnifier lens
+// sentence at the bottom fill itself in. Six scenes, a magnifier lens
 // that shows both pictures' same spot at once, a hint firefly, combos,
 // timers, stars — and an attract mode that plays itself until you click.
 import { LEVELS, PANEL_W, PANEL_H } from './levels.js';
@@ -511,27 +511,31 @@ function drawStory(t) {
     if (part.word) tokens.push({ slot: true, word: part.word, found: part.found });
     else for (const w of part.text.split(' ')) if (w) tokens.push({ slot: false, text: w });
   }
-  ctx.font = '600 18px Georgia, serif';
+  // long finale stories shrink a step so three lines still fit the pill
+  const fs = lvTotal >= 11 ? 15.5 : 18;
+  const slotFs = lvTotal >= 11 ? 14.5 : 17;
+  const lineStep = lvTotal >= 11 ? 23 : 27;
+  ctx.font = `600 ${fs}px Georgia, serif`;
   const spaceW = 7;
-  let x = 48, lineY = y + 43;
+  let x = 48, lineY = y + (lvTotal >= 11 ? 39 : 43);
   let firstUnfound = true;
   for (const tok of tokens) {
     let wdt;
     if (tok.slot) {
-      ctx.font = '700 17px Georgia, serif';
+      ctx.font = `700 ${slotFs}px Georgia, serif`;
       wdt = ctx.measureText(tok.found ? tok.word : '······').width + 22;
     } else {
-      ctx.font = '600 18px Georgia, serif';
+      ctx.font = `600 ${fs}px Georgia, serif`;
       wdt = ctx.measureText(tok.text).width;
     }
-    if (x + wdt > W - 48) { x = 48; lineY += 27; }
+    if (x + wdt > W - 48) { x = 48; lineY += lineStep; }
     if (tok.slot) {
       if (tok.found) {
         ctx.save();
         ctx.shadowColor = 'rgba(255,209,102,0.75)'; ctx.shadowBlur = 10;
         pill(x, lineY - 14, wdt, 28, '#ffd166');
         ctx.restore();
-        text(tok.word, x + wdt / 2, lineY + 1, 17, '#3a2a08', 'center', 700, 'Georgia, serif');
+        text(tok.word, x + wdt / 2, lineY + 1, slotFs, '#3a2a08', 'center', 700, 'Georgia, serif');
       } else {
         const pulse = firstUnfound && g.found.size === 0 && g.mode === 'play'
           ? 0.55 + 0.45 * Math.sin(t * 3.4) : 0;
@@ -542,11 +546,11 @@ function drawStory(t) {
         ctx.strokeStyle = pulse ? `rgba(255,209,102,${0.45 + pulse * 0.55})` : 'rgba(160,148,220,0.8)';
         ctx.lineWidth = pulse ? 2.6 : 1.8; ctx.stroke();
         ctx.restore();
-        text('······', x + wdt / 2, lineY + 1, 17, 'rgba(180,168,240,0.9)', 'center', 700, 'Georgia, serif');
+        text('······', x + wdt / 2, lineY + 1, slotFs, 'rgba(180,168,240,0.9)', 'center', 700, 'Georgia, serif');
         firstUnfound = false;
       }
     } else {
-      text(tok.text, x, lineY + 1, 18, '#efeaff', 'left', 600, 'Georgia, serif');
+      text(tok.text, x, lineY + 1, fs, '#efeaff', 'left', 600, 'Georgia, serif');
     }
     x += wdt + spaceW;
   }
@@ -590,13 +594,13 @@ function drawTitle(t) {
   ctx.shadowColor = 'rgba(255,180,60,0.65)'; ctx.shadowBlur = 22 + Math.sin(t * 3) * 7;
   button('start', 510, 452, 260, 54, '▶  START LOOKING', { primary: true, size: 20 });
   ctx.restore();
-  text('5 scenes · magnifier lens · hint firefly · combos & stars'
+  text('6 scenes · magnifier lens · hint firefly · combos & stars'
     + (bestScore > 0 ? ` · best ${bestScore.toLocaleString()}` : ''),
     640, 532, 15, '#cfc6f5', 'center', 700);
-  const dots = ['#e8765a', '#84ffbe', '#f2b04e', '#d94f3a', '#3ad6d0'];
+  const dots = ['#e8765a', '#84ffbe', '#f2b04e', '#d94f3a', '#3ad6d0', '#ff8fa3'];
   LEVELS.forEach((lv, i) => {
-    const cx = 640 + (i - 2) * 118;
-    button(`level-${i}`, cx - 52, 556, 104, 40, `${i + 1}. ${lv.name.split(' ')[0]}`, { size: 14 });
+    const cx = 640 + (i - 2.5) * 112;
+    button(`level-${i}`, cx - 50, 556, 100, 40, `${i + 1}. ${lv.name.split(' ')[0]}`, { size: 14 });
     ctx.beginPath(); ctx.arc(cx - 40, 568, 4.6, 0, Math.PI * 2);
     ctx.fillStyle = dots[i]; ctx.fill();
   });
@@ -621,7 +625,7 @@ function drawEndCard(t) {
   rr(330, 196, 620, 372, 24); ctx.strokeStyle = 'rgba(255,209,102,0.9)'; ctx.lineWidth = 2.6; ctx.stroke();
   if (g.mode === 'complete') {
     text('EVERY STORY TOLD', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
-    text(`You found all ${g.totalFound} differences across five scenes.`, 640, 292, 18, '#efeaff', 'center', 600);
+    text(`You found all ${g.totalFound} differences across six scenes.`, 640, 292, 18, '#efeaff', 'center', 600);
   } else if (g.mode === 'clear') {
     text('SCENE COMPLETE', 640, 248, 40, '#ffe9a8', 'center', 900, 'Georgia, serif');
     for (let i = 0; i < 3; i++) {
