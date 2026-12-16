@@ -103,6 +103,7 @@ function applyShot(s) {
       { kind: 'ring', diff: last, at: 2.1 },
       { kind: 'sparks', diff: last, at: 2.1 },
       { kind: 'label', diff: last, gained: 500, panel: 1, at: 2.1 },
+      { kind: 'wordfly', diff: last, panel: 1, at: 1.95 },
     );
   }
 }
@@ -188,6 +189,8 @@ function frame() {
   drawPanels(t);
   drawStory(t);
   drawFooter(t);
+  drawWordFlies(t);
+  drawComboBanner(t);
   if (g.mode === 'title') drawTitle(t);
   if (g.mode === 'play' && t - introAt < 1.9) drawIntro(t);
   if (g.mode === 'clear' || g.mode === 'timeup' || g.mode === 'complete') drawEndCard(t);
@@ -313,15 +316,32 @@ function drawPanels(t) {
         ctx.stroke();
         ctx.globalAlpha = 1;
       }
-      if (e.kind === 'sparks' && age < 0.8) {
+      if (e.kind === 'sparks' && age < 0.95) {
         const cx = x + e.diff.x, cy = PANEL_Y + e.diff.y;
-        for (let i = 0; i < 14; i++) {
-          const a = (i / 14) * Math.PI * 2 + e.diff.x;
-          const dist = 14 + age * 74;
-          ctx.globalAlpha = 1 - age / 0.8;
+        // twin shockwaves rolling out from the stamp
+        for (const [delay, col] of [[0, '255,209,102'], [0.14, '255,243,217']]) {
+          const sa = age - delay;
+          if (sa < 0 || sa > 0.62) continue;
+          ctx.globalAlpha = (1 - sa / 0.62) * 0.85;
+          ctx.beginPath(); ctx.arc(cx, cy, e.diff.r * 0.6 + sa * 190, 0, Math.PI * 2);
+          ctx.strokeStyle = `rgba(${col},1)`; ctx.lineWidth = 4.5 - sa * 5; ctx.stroke();
+        }
+        // star burst with gravity
+        for (let i = 0; i < 22; i++) {
+          const a = (i / 22) * Math.PI * 2 + e.diff.x * 0.7;
+          const speed = 58 + (i % 5) * 26;
+          const px = cx + Math.cos(a) * speed * age;
+          const py = cy + Math.sin(a) * speed * age + age * age * 130;
+          const sz = (i % 3 === 0 ? 6.5 : 4) * (1 - age / 0.95);
+          if (sz <= 0.4) continue;
+          ctx.globalAlpha = 1 - age / 0.95;
+          ctx.save(); ctx.translate(px, py); ctx.rotate(a + age * 6);
+          ctx.fillStyle = i % 3 === 0 ? '#fff3d9' : '#ffd166';
           ctx.beginPath();
-          ctx.arc(cx + Math.cos(a) * dist, cy + Math.sin(a) * dist - age * 26, 3.2, 0, Math.PI * 2);
-          ctx.fillStyle = i % 2 ? '#ffd166' : '#fff3d9'; ctx.fill();
+          ctx.moveTo(0, -sz); ctx.lineTo(sz * 0.32, -sz * 0.32); ctx.lineTo(sz, 0);
+          ctx.lineTo(sz * 0.32, sz * 0.32); ctx.lineTo(0, sz); ctx.lineTo(-sz * 0.32, sz * 0.32);
+          ctx.lineTo(-sz, 0); ctx.lineTo(-sz * 0.32, -sz * 0.32); ctx.closePath(); ctx.fill();
+          ctx.restore();
         }
         ctx.globalAlpha = 1;
       }
@@ -366,7 +386,7 @@ function drawPanels(t) {
     rr(x, PANEL_Y, PANEL_W, PANEL_H, 13);
     ctx.strokeStyle = 'rgba(220,210,255,0.55)'; ctx.lineWidth = 2; ctx.stroke();
   }
-  effects = effects.filter((e) => t - e.at < 1.8 || e.kind === 'ring' && t - e.at < 2);
+  effects = effects.filter((e) => t - e.at < 2.2 || e.kind === 'ring' && t - e.at < 2.4);
   if (lensHeld || lensToggle) drawLens(t); else lensGeom = null;
 }
 
@@ -419,6 +439,61 @@ function drawLens(t) {
   ctx.lineTo(cx + lensW / 2 + 34, cy + lensH / 2 + 44); ctx.stroke();
   pill(cx - 104, cy - lensH / 2 - 34, 208, 27, 'rgba(16,12,42,0.94)', 'rgba(255,209,102,0.9)');
   text('1.6x COMPARE LENS', cx, cy - lensH / 2 - 20, 14.5, '#ffe9a8', 'center', 900);
+}
+
+
+// The revealed story word flies from the stamped difference down into the
+// story bar — the game's thesis, animated: a difference IS a word.
+function drawWordFlies(t) {
+  for (const e of effects) {
+    if (e.kind !== 'wordfly') continue;
+    const age = t - e.at;
+    if (age < 0.12 || age > 1.25) continue;
+    const u = Math.min(1, (age - 0.12) / 0.95);
+    const ease = 1 - Math.pow(1 - u, 3);
+    const sx = PANEL_X[e.panel] + e.diff.x, sy = PANEL_Y + e.diff.y;
+    const tx = 640, ty = 675;
+    const mx = (sx + tx) / 2, my = Math.min(sy, ty) - 130;
+    const px = (1 - ease) * (1 - ease) * sx + 2 * (1 - ease) * ease * mx + ease * ease * tx;
+    const py = (1 - ease) * (1 - ease) * sy + 2 * (1 - ease) * ease * my + ease * ease * ty;
+    // fading trail
+    for (let i = 1; i <= 7; i++) {
+      const v = Math.max(0, ease - i * 0.045);
+      const qx = (1 - v) * (1 - v) * sx + 2 * (1 - v) * v * mx + v * v * tx;
+      const qy = (1 - v) * (1 - v) * sy + 2 * (1 - v) * v * my + v * v * ty;
+      ctx.globalAlpha = 0.34 * (1 - i / 8);
+      ctx.beginPath(); ctx.arc(qx, qy, 7 - i * 0.7, 0, Math.PI * 2);
+      ctx.fillStyle = '#ffd166'; ctx.fill();
+    }
+    ctx.globalAlpha = u > 0.92 ? 1 - (u - 0.92) / 0.08 : 1;
+    ctx.font = '700 17px Georgia, serif';
+    const wdt = ctx.measureText(e.diff.word).width + 26;
+    ctx.save();
+    ctx.shadowColor = 'rgba(255,209,102,0.9)'; ctx.shadowBlur = 16;
+    pill(px - wdt / 2, py - 15, wdt, 30, '#ffd166', '#fff3d9');
+    ctx.restore();
+    text(e.diff.word, px, py + 1, 17, '#3a2a08', 'center', 700, 'Georgia, serif');
+    ctx.globalAlpha = 1;
+  }
+}
+let comboBanner = null;   // {combo, at}
+function drawComboBanner(t) {
+  if (!comboBanner) return;
+  const age = t - comboBanner.at;
+  if (age > 1.5) { comboBanner = null; return; }
+  const pop = age < 0.22 ? 0.6 + 0.4 * (age / 0.22) : 1;
+  const alpha = age > 1.1 ? 1 - (age - 1.1) / 0.4 : 1;
+  const msg = comboBanner.combo >= 5 ? `COMBO x${comboBanner.combo} — UNSTOPPABLE`
+    : comboBanner.combo >= 4 ? `COMBO x${comboBanner.combo} — ON FIRE`
+    : `COMBO x${comboBanner.combo} — SHARP EYES`;
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.translate(640, 118); ctx.scale(pop, pop);
+  ctx.font = '900 27px system-ui, sans-serif';
+  const wdt = ctx.measureText(msg).width + 56;
+  pill(-wdt / 2, -25, wdt, 50, 'rgba(58,32,8,0.92)', '#ffb84d');
+  text(msg, 0, 1, 27, '#ffd9a0', 'center', 900);
+  ctx.restore();
 }
 
 function drawStory(t) {
@@ -630,7 +705,8 @@ function doClick(x, y) {
   const ev = clickAt(g, hit.panel, hit.x, hit.y);
   const t = now();
   if (ev.type === 'found') {
-    effects.push({ kind: 'ring', diff: ev.diff, at: t }, { kind: 'sparks', diff: ev.diff, at: t }, { kind: 'label', diff: ev.diff, gained: ev.gained, panel: hit.panel, at: t });
+    effects.push({ kind: 'ring', diff: ev.diff, at: t }, { kind: 'sparks', diff: ev.diff, at: t }, { kind: 'label', diff: ev.diff, gained: ev.gained, panel: hit.panel, at: t }, { kind: 'wordfly', diff: ev.diff, panel: hit.panel, at: t });
+    if (ev.combo >= 3) comboBanner = { combo: ev.combo, at: t };
     audio.sfxFound(ev.combo);
     announce(`Found: ${ev.diff.label}. ${remaining(g)} left.`);
     if (g.mode === 'clear' || g.mode === 'complete') { audio.sfxClear(); saveBest(); }
